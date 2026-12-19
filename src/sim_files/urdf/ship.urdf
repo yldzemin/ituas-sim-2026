@@ -2109,11 +2109,11 @@
     </visual>
   </link>
 
-  <joint name="lidar_joint" type="fixed">
-    <parent link="base_link"/>
-    <child link="gpu_lidar"/>
-    <origin xyz="0.5 0 0.6" rpy="0 0 0"/>
-  </joint>
+ <joint name="lidar_joint" type="fixed">
+  <parent link="base_link"/>
+  <child link="gpu_lidar"/>
+  <origin xyz="0.0 0 0.31" rpy="0 0 0"/>
+</joint>
 
   <link name="camera_link"/>
 
