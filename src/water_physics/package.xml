@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>water_physics</name>
+  <version>0.1.0</version>
+  <description>ITUAS su fizigi: VRX'ten alinan dalga alani, dalgali kaldirma kuvveti, ruzgar ve dalga gorseli
+    eklentileri; dalga/akinti icin bozucu etki node'u; govde kutu yigini uretici.</description>
+
+  <maintainer email="mehmet@example.com">Mehmet</maintainer>
+  <!-- src/ ve models/coast_waves VRX'ten alinmistir (Apache-2.0) -->
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>gz_sim_vendor</depend>
+  <depend>gz_common_vendor</depend>
+  <depend>gz_math_vendor</depend>
+  <depend>gz_msgs_vendor</depend>
+  <depend>gz_transport_vendor</depend>
+  <depend>gz_plugin_vendor</depend>
+  <depend>gz_rendering_vendor</depend>
+  <depend>gz_sensors_vendor</depend>
+  <depend>gz_utils_vendor</depend>
+  <depend>sdformat_vendor</depend>
+  <depend>eigen</depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
