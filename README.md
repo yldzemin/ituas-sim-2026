@@ -19,3 +19,5 @@ Burada kendime not alacağım ilerde README'yi düzenlerim.
 
 docker, dosyayı kim yazdı yorum satırında
 bilgisayardan billgisayara geçirmeyi ve colcon build etmeyi kolaylaştıran bir kod yazabilirim.
+
+log toplamak localize edilmeli ve sistem saati kullanabilirim

@@ -1,0 +1,43 @@
+# --- colcon çıktıları (her "colcon build" ile yeniden üretilir) ---
+build/
+install/
+log/
+
+# --- Çalışma zamanı logları ---
+/logs/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# --- Elle alınan yedekler (ship.urdf.yedek, ship.urdf.yedek2 ...) ---
+*.yedek*
+*.bak
+*.orig
+
+# --- ROS 2 / Gazebo kayıtları ---
+rosbag2_*/
+*.mcap
+*.db3
+
+# --- Derleyici ve debug artıkları ---
+*.o
+core.[0-9]*
+compile_commands.json
+.cache/
+
+# --- Editör / IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- İşletim sistemi ---
+.DS_Store
+.Trash-*/
+
+# --- Yerel ayarlar / gizli bilgiler ---
+.env
