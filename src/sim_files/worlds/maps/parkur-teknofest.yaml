@@ -1,0 +1,103 @@
+# tools/parkur_cikar.py, parkur-teknofest.dae dosyasindan uretti
+# profile: samandira kesiti, [z, yaricap] asagidan yukari (z = 0 su cizgisi)
+colors:
+  yesil: [0, 0.93, 0.11]
+  sari: [1, 1, 0]
+  kirmizi: [1, 0, 0]
+  siyah: [0, 0, 0]
+  koyu_yesil: [0, 0.5, 0]
+profile:
+- [-0.51, 0.016]
+- [-0.5, 0.067]
+- [-0.48, 0.1]
+- [-0.45, 0.144]
+- [-0.41, 0.177]
+- [-0.0, 0.3]
+- [0.08, 0.29]
+- [0.18, 0.243]
+- [0.25, 0.174]
+- [0.27, 0.139]
+- [0.29, 0.089]
+- [0.3, 0.052]
+- [0.47, 0.04]
+- [1.0, 0.04]
+dock:
+  x: -64.5
+  y: -16.5
+  z: 0.0
+  size: [15.0, 13.0, 2.0]
+buoys:
+- {x: -52.0, y: 0.0, color: yesil}
+- {x: -48.0, y: 5.0, color: yesil}
+- {x: -44.0, y: 9.0, color: yesil}
+- {x: -34.0, y: 7.0, color: yesil}
+- {x: -31.0, y: 4.0, color: yesil}
+- {x: -27.0, y: 8.0, color: yesil}
+- {x: -57.0, y: 10.0, color: yesil}
+- {x: -53.0, y: 13.0, color: yesil}
+- {x: -50.0, y: 16.0, color: yesil}
+- {x: -47.0, y: 18.0, color: yesil}
+- {x: -44.0, y: 21.0, color: yesil}
+- {x: -42.0, y: 21.0, color: yesil}
+- {x: -39.0, y: 19.0, color: yesil}
+- {x: -37.0, y: 17.0, color: yesil}
+- {x: -32.0, y: 16.0, color: yesil}
+- {x: -26.0, y: 22.0, color: yesil}
+- {x: -30.0, y: 18.0, color: yesil}
+- {x: -29.0, y: 6.0, color: yesil}
+- {x: -28.0, y: 20.0, color: yesil}
+- {x: -23.0, y: 12.0, color: yesil}
+- {x: -16.0, y: 11.0, color: yesil}
+- {x: -9.0, y: 10.0, color: yesil}
+- {x: -2.0, y: 9.0, color: yesil}
+- {x: 5.0, y: 10.0, color: yesil}
+- {x: 12.0, y: 11.0, color: yesil}
+- {x: 18.0, y: 12.0, color: yesil}
+- {x: 22.0, y: 12.0, color: yesil}
+- {x: 27.0, y: 12.0, color: yesil}
+- {x: 32.0, y: 11.0, color: yesil}
+- {x: 37.0, y: 11.0, color: yesil}
+- {x: 42.0, y: 10.0, color: yesil}
+- {x: 47.0, y: 10.0, color: yesil}
+- {x: 52.0, y: 11.0, color: yesil}
+- {x: 57.0, y: 11.0, color: yesil}
+- {x: 61.0, y: 12.0, color: yesil}
+- {x: 65.0, y: 12.0, color: yesil}
+- {x: 71.0, y: 13.0, color: yesil}
+- {x: -22.0, y: 21.0, color: yesil}
+- {x: -16.0, y: 20.0, color: yesil}
+- {x: -10.0, y: 19.0, color: yesil}
+- {x: -4.0, y: 18.0, color: yesil}
+- {x: 1.0, y: 18.0, color: yesil}
+- {x: 7.0, y: 19.0, color: yesil}
+- {x: 13.0, y: 20.0, color: yesil}
+- {x: 19.0, y: 21.0, color: yesil}
+- {x: 23.0, y: 21.0, color: yesil}
+- {x: 28.0, y: 20.0, color: yesil}
+- {x: 34.0, y: 19.0, color: yesil}
+- {x: 39.0, y: 19.0, color: yesil}
+- {x: 44.0, y: 18.0, color: yesil}
+- {x: 48.0, y: 18.0, color: yesil}
+- {x: 53.0, y: 19.0, color: yesil}
+- {x: 57.0, y: 20.0, color: yesil}
+- {x: 62.0, y: 21.0, color: yesil}
+- {x: 69.0, y: 22.0, color: yesil}
+- {x: -50.0, y: 3.0, color: yesil}
+- {x: -13.0, y: 14.0, color: sari}
+- {x: 1.0, y: 14.0, color: sari}
+- {x: 13.0, y: 16.0, color: sari}
+- {x: 43.0, y: 13.0, color: sari}
+- {x: 48.0, y: 16.0, color: sari}
+- {x: 55.0, y: 14.0, color: sari}
+- {x: 62.0, y: 18.0, color: sari}
+- {x: 71.0, y: 17.0, color: sari}
+- {x: 85.0, y: 18.0, color: koyu_yesil}
+- {x: 85.0, y: 14.0, color: kirmizi}
+- {x: 85.0, y: 22.0, color: siyah}
+- {x: -41.0, y: 12.0, color: yesil}
+- {x: -35.0, y: 16.0, color: yesil}
+- {x: -37.0, y: 9.0, color: yesil}
+- {x: 31.0, y: 17.0, color: sari}
+- {x: 23.0, y: 17.0, color: sari}
+- {x: -22.0, y: 17.0, color: sari}
+- {x: 37.0, y: 16.0, color: sari}
