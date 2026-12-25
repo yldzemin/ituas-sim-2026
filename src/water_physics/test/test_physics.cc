@@ -1,0 +1,239 @@
+// Fizik cekirdeginin testleri. Gazebo gerekmez:
+//   colcon test --packages-select water_physics && colcon test-result --verbose
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <fstream>
+#include <random>
+#include <utility>
+#include <vector>
+
+#include <Eigen/Dense>
+#include <gtest/gtest.h>
+
+#include "../src/hydro/BoatModel.hh"
+#include "../src/hydro/BuoyModel.hh"
+
+using namespace ituas;
+
+namespace
+{
+constexpr double kStep = 0.004;
+constexpr double kPi = 3.14159265358979323846;
+
+/// Gazebo'nun yerine gecen basit kati cisim cozucu (yari ortuk Euler). Model: BoatModel ya da BuoyModel
+template<class Model>
+class Simulation
+{
+  public: Simulation(Model _model, const MassProperties &_mass, double _height)
+    : model(std::move(_model)), mass(_mass)
+  {
+    this->body.position.z() = _height;
+  }
+
+  public: void run(double _seconds, double _dt = kStep)
+  {
+    for (int i = 0; i < std::lround(_seconds / _dt); ++i)
+      this->step(_dt);
+  }
+
+  public: bool finite() const
+  {
+    return this->body.position.allFinite() && this->body.velocity.allFinite() && this->body.angular.allFinite();
+  }
+  /// Direkle dusey arasindaki aci, derece
+  public: double tilt() const
+  {
+    return std::acos(std::clamp((this->body.rotation * Eigen::Vector3d::UnitZ()).z(), -1.0, 1.0)) * 180.0 / kPi;
+  }
+
+  public: Environment env;
+  public: Model model;
+  public: BodyState body;
+  public: bool locked{false};           // true: cisim yerinden kimildamaz (duvara dayali)
+
+  private: void step(double _dt)
+  {
+    this->env.update(this->time);
+    this->model.step(this->body, this->env, _dt);
+    this->time += _dt;
+    if (this->locked)
+      return;
+    BodyState &b = this->body;
+    const Eigen::Matrix3d rot = b.rotation.toRotationMatrix(), inertia = rot * this->mass.inertia * rot.transpose();
+    const Eigen::Vector3d arm = rot * this->mass.com;
+    const Eigen::Vector3d force = this->model.force() - Eigen::Vector3d(0, 0, this->mass.mass * kGravity);
+    const Eigen::Vector3d torque = this->model.torque() - arm.cross(this->model.force());
+    const Eigen::Vector3d speed = b.velocity + b.angular.cross(arm) + _dt / this->mass.mass * force;
+    const Eigen::Vector3d center = b.position + arm + _dt * speed;
+    b.angular += _dt * inertia.ldlt().solve(torque - b.angular.cross(inertia * b.angular));
+    const double angle = _dt * b.angular.norm();
+    if (angle > 1e-14)
+      b.rotation = (Eigen::AngleAxisd(angle, b.angular.normalized()) * b.rotation).normalized();
+    const Eigen::Vector3d moved = b.rotation * this->mass.com;
+    b.position = center - moved;
+    b.velocity = speed - b.angular.cross(moved);
+  }
+
+  private: MassProperties mass;
+  private: double time{0.0};
+};
+
+/// ship.urdf'teki tekne; atalet kutleyle orantili buyur
+Simulation<BoatModel> boat(double _mass = 5.2)
+{
+  static const HullModel hull = HullModel::load(HULL_FILE);
+  MassProperties m;
+  m.mass = _mass;
+  m.com = Eigen::Vector3d(-0.0558, -0.0058, -0.0478);
+  m.inertia << 0.521, 0.0, -0.030, 0.0, 0.897, 0.0, -0.030, 0.0, 0.913;
+  m.inertia *= _mass / 5.2;
+  std::vector<Thruster> motors;
+  for (const double side : {1.0, -1.0})
+  {
+    Thruster::Config c;
+    c.position = Eigen::Vector3d(-0.475, side > 0 ? 0.249 : -0.272, -0.392);
+    c.hand = side;
+    motors.emplace_back(c);
+  }
+  BoatModel model(hull, m, motors);
+  const double height = model.equilibriumHeight(1000.0);
+  return Simulation<BoatModel>(std::move(model), m, height);
+}
+
+void throttle(Simulation<BoatModel> &_s, double _left, double _right)
+{
+  _s.model.thrusters[0].command(_left);
+  _s.model.thrusters[1].command(_right);
+}
+
+double forwardSpeed(const Simulation<BoatModel> &_s)
+{
+  return (_s.body.rotation.inverse() * _s.body.velocity).x();
+}
+}  // namespace
+
+class Boat : public ::testing::Test
+{
+  protected: void SetUp() override
+  {
+    if (!std::ifstream(HULL_FILE))
+      GTEST_SKIP() << HULL_FILE << " yok";
+  }
+};
+
+TEST_F(Boat, KendiAgirligiKadarSuIter)
+{
+  for (const double mass : {5.2, 20.0, 35.0})
+  {
+    auto s = boat(mass);
+    s.run(10.0);
+    const double density = s.env.water.density;
+    EXPECT_NEAR(s.model.diagnostics().volume * density, mass, 0.01 * mass) << mass << " kg";
+    EXPECT_LT(s.tilt(), 6.0);
+  }
+}
+
+TEST_F(Boat, DuvariMotorItkisiyleIter)
+{
+  auto s = boat();
+  s.locked = true;
+  throttle(s, 15.0, 15.0);
+  s.run(3.0);
+  EXPECT_NEAR(s.model.force().x(), 30.0, 0.5);
+}
+
+TEST_F(Boat, SonHizAdimBoyunaBagliDegil)
+{
+  std::vector<double> speeds;
+  for (const double dt : {0.002, 0.004, 0.008})
+  {
+    auto s = boat();
+    throttle(s, 10.0, 10.0);
+    s.run(20.0, dt);
+    speeds.push_back(forwardSpeed(s));
+  }
+  EXPECT_NEAR(speeds[0], 1.77, 0.15);
+  EXPECT_NEAR(speeds[1], speeds[0], 0.02);
+  EXPECT_NEAR(speeds[2], speeds[0], 0.03);
+}
+
+TEST_F(Boat, DurgunSudaTamGazdaDevrilmez)
+{
+  for (const double mass : {5.2, 10.0, 20.0, 35.0})
+  {
+    auto s = boat(mass);
+    throttle(s, 30.0, 30.0);
+    s.run(15.0);
+    EXPECT_LT(s.tilt(), 15.0) << mass << " kg";
+    EXPECT_GT(forwardSpeed(s), 1.5) << mass << " kg";
+  }
+}
+
+TEST_F(Boat, HicbirBaslangictaPatlamaz)
+{
+  std::mt19937 rng(1);
+  const auto random = [&rng](double _lo, double _hi) {return std::uniform_real_distribution<>(_lo, _hi)(rng);};
+  for (int i = 0; i < 100; ++i)
+  {
+    auto s = boat(std::array<double, 4>{1.5, 5.2, 20.0, 55.0}[i % 4]);
+    s.body.position.z() = random(-1.5, 1.5);
+    s.body.rotation = Eigen::Quaterniond(random(-1, 1), random(-1, 1), random(-1, 1), random(-1, 1)).normalized();
+    s.body.velocity = Eigen::Vector3d(random(-5, 5), random(-5, 5), random(-5, 5));
+    s.body.angular = Eigen::Vector3d(random(-5, 5), random(-5, 5), random(-5, 5));
+    throttle(s, random(-30, 30), random(-30, 30));
+    if (i % 2)
+    {
+      s.env.set("waves.height", random(0.05, 0.8));
+      s.env.set("waves.period", random(1.2, 4.0));
+      s.env.set("wind.speed", random(0.0, 20.0));
+      s.env.set("current.speed", random(0.0, 1.5));
+    }
+    for (int k = 0; k < 40; ++k)
+    {
+      s.run(0.1, i % 3 ? 0.004 : 0.008);
+      ASSERT_TRUE(s.finite()) << "deneme " << i;
+      ASSERT_LT(s.body.velocity.norm(), 15.0) << "deneme " << i;
+      ASSERT_LT(s.body.angular.norm(), 40.0) << "deneme " << i;
+    }
+  }
+}
+
+TEST(Sea, IstenenYukseklikteDalgaUretir)
+{
+  Environment env;
+  env.set("waves.height", 0.4);
+  env.set("waves.period", 3.0);
+  env.set("water.depth", 20.0);
+  double sum = 0.0, square = 0.0;
+  const int n = 40000;
+  for (int i = 0; i < n; ++i)
+  {
+    env.update(20.0 + 0.1 * i);
+    const double eta = env.sea.elevation(0.0, 0.0);
+    sum += eta;
+    square += eta * eta;
+  }
+  EXPECT_NEAR(4.0 * std::sqrt(square / n - sum / n * sum / n), 0.4, 0.03);
+}
+
+TEST(Buoy, SuCizgisindeYuzerVeDogrulur)
+{
+  BuoyModel::Config c;
+  for (int i = 0; i <= 12; ++i)          // 0,3 m yaricapli kure
+    c.profile.push_back({-0.3 * std::cos(i * kPi / 12), 0.3 * std::sin(i * kPi / 12)});
+  c.moored = false;
+  MassProperties m;
+  const double volume = BuoyModel(c, m).designVolume();
+  EXPECT_NEAR(volume, 2.0 / 3.0 * kPi * 0.027, 0.002);
+  Environment water;
+  water.update(0.0);
+  m.mass = volume * water.water.density;
+  m.com.z() = -0.1;
+  m.inertia = Eigen::Vector3d(0.075, 0.075, 0.03).asDiagonal() * m.mass;
+  Simulation<BuoyModel> s(BuoyModel(c, m), m, 0.0);
+  s.body.rotation = Eigen::AngleAxisd(0.6, Eigen::Vector3d::UnitY());
+  s.run(60.0);
+  EXPECT_NEAR(s.body.position.z(), 0.0, 0.01);
+  EXPECT_LT(s.tilt(), 2.0);
+}

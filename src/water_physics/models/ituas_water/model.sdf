@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="ituas_water">
+    <static>true</static>
+    <link name="link">
+      <visual name="surface">
+        <!-- Yer tutucu: gercek izgarayi eklenti uretir -->
+        <geometry>
+          <plane>
+            <normal>0 0 1</normal>
+            <size>1 1</size>
+          </plane>
+        </geometry>
+        <cast_shadows>false</cast_shadows>
+        <!-- 8: lidar kendi visibility_mask'inde bu biti kapatip suyu gormezden gelebilir -->
+        <visibility_flags>8</visibility_flags>
+        <plugin filename="libItuasWaterSurface.so" name="ituas::WaterSurface">
+          <follow>boat</follow>
+        </plugin>
+      </visual>
+    </link>
+  </model>
+</sdf>

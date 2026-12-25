@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.10.2 FATAL_ERROR)
 project(water_physics)
 
 # ITUAS su fizigi paketi.
-# src/ ve models/coast_waves, VRX projesinden (https://github.com/osrf/vrx, jazzy dali,
+# src/hydro: fizik cekirdegi (Gazebo'dan bagimsiz), src/gazebo: Gazebo eklentileri, models/ituas_water: gorsel.
+# src/*.cc ve models/coast_waves, VRX projesinden (https://github.com/osrf/vrx, jazzy dali,
 # Apache-2.0, bkz. LICENSE ve README.md) degistirilmeden alinmistir.
 # Hedef tanimlari vrx_gz/CMakeLists.txt ile aynidir; yalnizca su fizigi icin gerekenler derlenir.
 
@@ -37,7 +38,37 @@ set(CMAKE_INSTALL_RPATH "$ORIGIN")
 ament_environment_hooks("hooks/water_physics.dsv.in")
 ament_environment_hooks("hooks/water_physics.sh")
 
-# ---------------------------------------------------------------- Dalga alani (ortak kutuphane)
+# ---------------------------------------------------------------- ITUAS fizik cekirdegi
+# Paylasimli kutuphane olmasi sart: butun eklentiler ayni Environment nesnesini gorur
+add_library(ItuasHydro SHARED
+  src/hydro/Environment.cc
+  src/hydro/HullModel.cc
+  src/hydro/BoatModel.cc
+  src/hydro/BuoyModel.cc
+)
+target_link_libraries(ItuasHydro PUBLIC Eigen3::Eigen)
+target_compile_options(ItuasHydro PRIVATE -O2 -fopenmp-simd -Wall -Wextra)
+
+add_library(ItuasWaterWorld SHARED src/gazebo/WaterWorld.cc)
+add_library(ItuasBoatHydro SHARED src/gazebo/BoatHydro.cc)
+add_library(ItuasBuoy SHARED src/gazebo/Buoy.cc)
+add_library(ItuasWaterSurface SHARED src/gazebo/WaterSurface.cc)
+foreach(PLUGIN ItuasWaterWorld ItuasBoatHydro ItuasBuoy ItuasWaterSurface)
+  target_compile_options(${PLUGIN} PRIVATE -O2 -Wall -Wextra)
+  target_link_libraries(${PLUGIN} PRIVATE
+    ItuasHydro
+    gz-common${GZ_COMMON_VER}::gz-common${GZ_COMMON_VER}
+    gz-common${GZ_COMMON_VER}::graphics
+    gz-math${GZ_MATH_VER}
+    gz-msgs10::gz-msgs10
+    gz-plugin${GZ_PLUGIN_VER}::gz-plugin${GZ_PLUGIN_VER}
+    gz-rendering${GZ_RENDERING_VER}::gz-rendering${GZ_RENDERING_VER}
+    gz-sim${GZ_SIM_VER}::core
+    gz-transport13::gz-transport13
+  )
+endforeach()
+
+# ---------------------------------------------------------------- VRX: dalga alani (ortak kutuphane)
 add_library(Waves SHARED
   src/Wavefield.cc
 )
@@ -75,7 +106,8 @@ foreach(PLUGIN USVWind WaveVisual)
   )
 endforeach()
 
-install(TARGETS Waves PolyhedraBuoyancyDrag USVWind WaveVisual
+install(TARGETS ItuasHydro ItuasWaterWorld ItuasBoatHydro ItuasBuoy ItuasWaterSurface
+  Waves PolyhedraBuoyancyDrag USVWind WaveVisual
   DESTINATION lib)
 
 # ---------------------------------------------------------------- Modeller ve araclar
@@ -86,6 +118,19 @@ install(DIRECTORY models
 install(PROGRAMS
   scripts/disturbance_node.py
   tools/hull_collision.py
+  tools/hull_mesh.py
   DESTINATION lib/${PROJECT_NAME})
+
+# ---------------------------------------------------------------- Testler (gtest yoksa atlanir)
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest QUIET)
+  if(ament_cmake_gtest_FOUND)
+    ament_add_gtest(test_physics test/test_physics.cc)
+    target_link_libraries(test_physics ItuasHydro)
+    target_compile_definitions(test_physics PRIVATE
+      HULL_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../sim_files/urdf/hull/ship_hull.obj")
+    target_compile_options(test_physics PRIVATE -O2)
+  endif()
+endif()
 
 ament_package()
