@@ -4,7 +4,8 @@ install/
 log/
 
 # --- Çalışma zamanı logları ---
-/logs/
+/logs/*
+!/logs/.gitkeep
 
 # --- Python ---
 __pycache__/
