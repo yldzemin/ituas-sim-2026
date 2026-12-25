@@ -45,6 +45,14 @@ if(BUILD_SHIP_CONTROLLER)
   )
 endif()
 
+# Klavyeyle kontrol: ros2 run sim_files wasd
+find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
+add_executable(wasd basic_scripts/wasd.cpp)
+target_compile_features(wasd PUBLIC cxx_std_17)
+ament_target_dependencies(wasd rclcpp std_msgs)
+install(TARGETS wasd DESTINATION lib/${PROJECT_NAME})
+
 # URDF, mesh, world, launch ve config dosyalarini install/sim_files/share/sim_files/ altina kopyala
 install(DIRECTORY
   config

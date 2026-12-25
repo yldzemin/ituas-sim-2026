@@ -75,7 +75,24 @@ ros2 param set /disturbance current_x 0.5
 
 ### 5. Tekneyi hareket ettirme
 
-İtki, motor başına Newton cinsinden verilir. Yeni bir terminalde:
+Simülasyon açıkken yeni bir terminalde klavyeyle kontrol:
+
+```bash
+source install/setup.bash
+ros2 run sim_files wasd
+```
+
+| Tuş | İşlev |
+|---|---|
+| `W` / `S` | İleri / geri itkiyi 2 N değiştirir |
+| `A` / `D` | Sola / sağa dönüşü 1 N değiştirir |
+| `C` | Dönüşü sıfırlar |
+| Boşluk | Motorları durdurur |
+| `Q` | Motorları durdurup çıkar |
+
+Tuşu basılı tutmak gerekmez; ayarlanan itki yeni bir tuşa basılana kadar korunur.
+
+İtki elle de verilebilir (motor başına, Newton):
 
 ```bash
 source install/setup.bash
