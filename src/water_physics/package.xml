@@ -2,8 +2,8 @@
 <package format="3">
   <name>water_physics</name>
   <version>0.1.0</version>
-  <description>ITUAS su fizigi: VRX'ten alinan dalga alani, dalgali kaldirma kuvveti, ruzgar ve dalga gorseli
-    eklentileri; dalga/akinti icin bozucu etki node'u; govde kutu yigini uretici.</description>
+  <description>ITUAS su fizigi: kaldirma, dalga, akinti, ruzgar, su direnci, pervane ve samandira eklentileri;
+    ayarlari calisirken degistiren node; govde agi ve carpisma kutusu ureticileri.</description>
 
   <maintainer email="mehmet@example.com">Mehmet</maintainer>
   <!-- src/ ve models/coast_waves VRX'ten alinmistir (Apache-2.0) -->
@@ -23,8 +23,14 @@
   <depend>sdformat_vendor</depend>
   <depend>eigen</depend>
 
+  <!-- scripts/disturbance_node.py: gz.transport13 ve gz.msgs10 Python modulleri ustteki vendor paketlerinden gelir -->
   <exec_depend>rclpy</exec_depend>
   <exec_depend>rcl_interfaces</exec_depend>
+  <!-- tools/hull_mesh.py -->
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>
