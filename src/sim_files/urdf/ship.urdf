@@ -1968,7 +1968,9 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="package://sim_files/urdf/stl/denemeas.001.stl" scale="1 1 1"/>
+        <!-- Sadece gorsel: denemeas.001.stl'in %2'ye sadelestirilmis hali (~300k -> ~6k ucgen,
+             sapma < 1 mm). collision_guncelle.sh kutulari hala orijinal STL'den uretir. -->
+        <mesh filename="package://sim_files/urdf/stl/denemeas.001_lowpoly.stl" scale="1 1 1"/>
       </geometry>
       <material name="gray">
         <color rgba="0.5 0.5 0.5 1"/>
@@ -2021,7 +2023,9 @@
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="package://sim_files/urdf/stl/denemeas.002.stl" scale="1 1 1"/>
+        <!-- Sadece gorsel: denemeas.002.stl'in %2'ye sadelestirilmis hali (~300k -> ~6k ucgen,
+             sapma < 1 mm). collision_guncelle.sh kutulari hala orijinal STL'den uretir. -->
+        <mesh filename="package://sim_files/urdf/stl/denemeas.002_lowpoly.stl" scale="1 1 1"/>
       </geometry>
       <material name="gray"/>
     </visual>
@@ -2180,7 +2184,7 @@
   </gazebo>
 
   <!-- Su direnci (Gazebo Hydrodynamics, Fossen modeli). Kaldirma kuvvetini
-       world'deki Buoyancy sistemi collision kutularindan hesaplar.
+       asagidaki VRX PolyhedraBuoyancyDrag eklentisi hesaplar.
        Degerler tahmini; gercek testlerle ayarlanmali. -->
   <gazebo>
     <plugin filename="gz-sim-hydrodynamics-system" name="gz::sim::systems::Hydrodynamics">
@@ -2191,6 +2195,15 @@
       <xUabsU>-10.0</xUabsU>
       <yV>-20.0</yV>
       <yVabsV>-40.0</yVabsV>
+      <!-- Eklenti direnci base_link orijininde uygular, ama gercekte direnc suya batan govdede
+           (z ~ -0.32 m) olusur. Itki ise z = -0.39'dan geldigi icin aradaki kuvvet cifti tekneyi
+           seyirde burnu havaya kaldirip ters cevirir. Asagidaki capraz terimler direnci z_d = -0.32'ye
+           tasir:  mU = z_d*xU, mUabsU = z_d*xUabsU, kV = -z_d*yV, kVabsV = -z_d*yVabsV.
+           xU/yV degistirilirse bunlar da guncellenmeli. -->
+      <mU>1.6</mU>
+      <mUabsU>3.2</mUabsU>
+      <kV>-6.4</kV>
+      <kVabsV>-12.8</kVabsV>
       <zW>-50.0</zW>
       <zWabsW>-100.0</zWabsW>
       <kP>-5.0</kP>
@@ -4762,6 +4775,8 @@
   <gazebo>
     <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
       <topic>joint_states</topic>
+      <!-- Verilmezse her fizik adiminda yayinlar -->
+      <update_rate>50</update_rate>
     </plugin>
   </gazebo>
 

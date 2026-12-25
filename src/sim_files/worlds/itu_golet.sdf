@@ -2,8 +2,10 @@
 <sdf version="1.9">
   <world name="itu_golet">
 
-    <physics name="1ms" type="ignored">
-      <max_step_size>0.001</max_step_size>
+    <!-- 4 ms. 1 ms'de govdedeki ~500 kaldirma elemani
+         her adimda hesaplandigi icin simulasyon gercek zamanin yarisinda kaliyordu. -->
+    <physics name="4ms" type="ignored">
+      <max_step_size>0.004</max_step_size>
       <real_time_factor>1.0</real_time_factor>
     </physics>
 

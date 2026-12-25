@@ -11,6 +11,13 @@ find_package(ament_cmake REQUIRED)
 #   colcon build --packages-select sim_files --cmake-args -DBUILD_SHIP_CONTROLLER=OFF
 option(BUILD_SHIP_CONTROLLER "ship_controller node'unu derle" ON)
 
+# Kontrolcu henuz yazilmadiysa (src/main.cpp bos) duz "colcon build" link hatasi vermesin
+file(SIZE ${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp MAIN_CPP_SIZE)
+if(BUILD_SHIP_CONTROLLER AND MAIN_CPP_SIZE EQUAL 0)
+  message(WARNING "src/main.cpp bos, ship_controller derlenmiyor")
+  set(BUILD_SHIP_CONTROLLER OFF)
+endif()
+
 if(BUILD_SHIP_CONTROLLER)
   find_package(rclcpp REQUIRED)
   find_package(std_msgs REQUIRED)

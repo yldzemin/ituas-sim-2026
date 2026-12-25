@@ -6,10 +6,12 @@ Ornekler:
   ros2 launch sim_files start_sim.launch.py wave_gain:=0.2 wave_period:=3
   ros2 launch sim_files start_sim.launch.py wind_speed:=4 wind_dir:=90 wind_gust:=1
   ros2 launch sim_files start_sim.launch.py current_x:=0.3
+  ros2 launch sim_files start_sim.launch.py nvidia:=false     (hibrit laptopta dahili GPU'yu kullan)
 Calisirken dalga/akinti: ros2 param set /disturbance wave_gain 0.3   (bkz. disturbance_node.py)
 """
 import os
 import re
+import subprocess
 import tempfile
 
 from ament_index_python.packages import (get_package_prefix,
@@ -17,7 +19,8 @@ from ament_index_python.packages import (get_package_prefix,
                                          PackageNotFoundError)
 from launch import LaunchDescription
 from launch.actions import (AppendEnvironmentVariable, DeclareLaunchArgument,
-                            IncludeLaunchDescription, OpaqueFunction)
+                            IncludeLaunchDescription, LogInfo, OpaqueFunction,
+                            SetEnvironmentVariable)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -47,10 +50,42 @@ def make_world(context):
     return out, os.path.dirname(world)
 
 
+def nvidia_offload_env(choice):
+    """Hibrit grafikli (PRIME on-demand) laptopta Gazebo'yu NVIDIA kartinda calistiran ortam degiskenleri.
+
+    On-demand modda OpenGL programlari dahili GPU'da (orn. Intel Iris Xe) calisir; bu sahnede GUI
+    orada donabiliyor. auto: NVIDIA surucusu yukluyse ve X sunucusu NVIDIA'yi offload icin sunuyorsa
+    (xrandr'da NVIDIA-G0) acar. NVIDIA'siz bilgisayarlarda ve "prime-select nvidia" modunda hicbir sey yapmaz.
+    """
+    choice = choice.strip().lower()
+    env = {'__NV_PRIME_RENDER_OFFLOAD': '1', '__GLX_VENDOR_LIBRARY_NAME': 'nvidia'}
+    if choice in ('true', '1', 'yes', 'on'):
+        return env
+    if choice in ('false', '0', 'no', 'off'):
+        return {}
+    if choice != 'auto':
+        raise RuntimeError(f"nvidia argumani auto, true ya da false olmali (verilen: '{choice}')")
+    if os.environ.get('__GLX_VENDOR_LIBRARY_NAME') or os.environ.get('__NV_PRIME_RENDER_OFFLOAD'):
+        return {}  # kullanici kendisi ayarlamis
+    if not os.path.exists('/proc/driver/nvidia/version'):
+        return {}  # NVIDIA surucusu yuklu degil
+    try:
+        providers = subprocess.run(['xrandr', '--listproviders'], capture_output=True,
+                                   text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    return env if 'NVIDIA-G0' in providers else {}
+
+
 def launch_gazebo(context, *args, **kwargs):
     world_file, world_dir = make_world(context)
     ros_gz_sim_share = get_package_share_directory('ros_gz_sim')
-    return [
+    gpu_env = nvidia_offload_env(LaunchConfiguration('nvidia').perform(context))
+    gpu_actions = [SetEnvironmentVariable(k, v) for k, v in gpu_env.items()]
+    if gpu_env:
+        gpu_actions.append(LogInfo(msg='Gazebo NVIDIA GPU ile calisiyor (PRIME offload). '
+                                       'Dahili GPU icin: nvidia:=false'))
+    return gpu_actions + [
         AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', world_dir),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
@@ -79,6 +114,8 @@ def generate_launch_description():
     args = [
         DeclareLaunchArgument('world', default_value=os.path.join(pkg_share, 'worlds', 'itu_golet.sdf')),
         DeclareLaunchArgument('controller', default_value='false'),
+        DeclareLaunchArgument('nvidia', default_value='auto',
+                              description='auto/true/false: hibrit laptopta Gazebo NVIDIA kartinda calissin mi'),
         DeclareLaunchArgument('wind_speed', default_value='0.0', description='ortalama ruzgar, m/s'),
         DeclareLaunchArgument('wind_dir', default_value='0.0', description='ruzgarin dogru estigi yon, derece (x ekseninden)'),
         DeclareLaunchArgument('wind_gust', default_value='0.0', description='ruzgar dalgalanma kazanci'),
