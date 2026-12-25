@@ -1,0 +1,8 @@
+aciklama: "Açık su, yarım m/s akıntı ve girdaplar. Rota tutma denemeleri için"
+ayarlar:
+  world.environment: acik_su
+  current.speed: 0.5
+  current.direction: 90.0
+  current.variation: 0.2
+  current.eddy: 0.15
+  current.eddy_size: 4.0

@@ -1,0 +1,25 @@
+aciklama: "Gölette sıradan bir gün: hafif meltem, küçük dalga, gerçekçi sensörler. Parkur yok"
+ayarlar:
+  waves.from_wind: true
+  wind.speed: 3.0
+  wind.direction: 60.0
+  wind.gust: 0.2
+  wind.meander: 10.0
+  current.speed: 0.03
+  current.eddy: 0.02
+  current.wind_drift: 0.02
+  lidar.water.enabled: true
+  lidar.noise.enabled: true
+  lidar.dropout.enabled: true
+  camera.noise.enabled: true
+  camera.motion_blur.enabled: true
+  camera.exposure.enabled: true
+  depth.noise.enabled: true
+  depth.holes.enabled: true
+  imu.noise.enabled: true
+  imu.bias.enabled: true
+  imu.compass.enabled: true
+  imu.vibration.enabled: true
+  gps.wander.enabled: true
+  gps.noise.enabled: true
+  gps.link.enabled: true

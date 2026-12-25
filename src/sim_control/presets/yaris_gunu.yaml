@@ -1,0 +1,27 @@
+aciklama: "Parkur, hafif meltem ve küçük dalga, gerçekçi sensörler"
+ayarlar:
+  world.course: true
+  waves.from_wind: true
+  wind.speed: 4.0
+  wind.direction: 160.0
+  wind.gust: 0.2
+  wind.meander: 12.0
+  current.speed: 0.05
+  current.eddy: 0.03
+  current.wind_drift: 0.02
+  lidar.water.enabled: true
+  lidar.noise.enabled: true
+  lidar.dropout.enabled: true
+  camera.noise.enabled: true
+  camera.motion_blur.enabled: true
+  camera.exposure.enabled: true
+  camera.glare.enabled: true
+  depth.noise.enabled: true
+  depth.holes.enabled: true
+  imu.noise.enabled: true
+  imu.bias.enabled: true
+  imu.compass.enabled: true
+  imu.vibration.enabled: true
+  gps.wander.enabled: true
+  gps.noise.enabled: true
+  gps.link.enabled: true

@@ -1,0 +1,27 @@
+aciklama: "Parkur, sert ve sağanaklı rüzgâr, rüzgârın çıkardığı kısa dalga"
+ayarlar:
+  world.course: true
+  waves.from_wind: true
+  wind.speed: 9.0
+  wind.direction: -150.0
+  wind.gust: 0.3
+  wind.meander: 20.0
+  current.eddy: 0.05
+  current.wind_drift: 0.02
+  lidar.water.enabled: true
+  lidar.noise.enabled: true
+  lidar.dropout.enabled: true
+  camera.noise.enabled: true
+  camera.motion_blur.enabled: true
+  camera.exposure.enabled: true
+  depth.noise.enabled: true
+  depth.holes.enabled: true
+  imu.noise.enabled: true
+  imu.bias.enabled: true
+  imu.compass.enabled: true
+  imu.vibration.enabled: true
+  gps.wander.enabled: true
+  gps.noise.enabled: true
+  gps.link.enabled: true
+  lidar.spray.enabled: true
+  camera.drops.enabled: true
