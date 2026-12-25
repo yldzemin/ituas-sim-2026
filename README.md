@@ -39,6 +39,13 @@ source install/setup.bash
 
 - `src/main.cpp bos, ship_controller derlenmiyor` uyarısı normaldir; kontrolcü henüz yazılmadı.
 - `source install/setup.bash` **her yeni terminalde** tekrar çalıştırılmalıdır.
+  Otomatik yüklenmesi için repo ana klasöründe **bir kez** şunu çalıştırın, sonra yeni bir terminal açın:
+
+  ```bash
+  echo "source \"$PWD/install/setup.bash\"" >> ~/.bashrc
+  ```
+
+  Repo klasörünü taşırsanız `~/.bashrc` içindeki yolu da güncelleyin.
 - URDF, world, launch veya config dosyaları değişince de yeniden `colcon build` gerekir; simülasyon `install/` altındaki kopyaları kullanır.
 
 ### 4. Simülasyonu başlatma
@@ -113,6 +120,7 @@ Son verilen itki geçerli kalır; durdurmak için iki motora da `{data: 0.0}` g�
 
 | Belirti | Çözüm |
 |---|---|
+| `No executable found` | `git pull` sonrası yeniden `colcon build` yapın, ardından `source install/setup.bash` çalıştırın. |
 | `Package 'sim_files' not found` veya `water_physics paketi bulunamadi` | `colcon build` sonrası bu terminalde `source install/setup.bash` çalıştırın. |
 | `No rule to make target ... libgz-sim8.so` (genelde `apt upgrade` sonrası) | `colcon build --cmake-force-configure` |
 | Yapılan değişiklik simülasyona yansımıyor | Yeniden `colcon build` yapıp simülasyonu tekrar başlatın. |
