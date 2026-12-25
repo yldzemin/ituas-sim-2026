@@ -1,0 +1,272 @@
+<?xml version="1.0"?>
+<!-- tools/golet_uret.py uretti; elle duzenlemeyin -->
+<sdf version="1.9">
+  <model name="itu_golet">
+    <static>true</static>
+    <link name="arazi">
+      <visual name="arazi">
+        <geometry><mesh><uri>meshes/arazi.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>1 1 1 1</diffuse>
+          <specular>0 0 0 1</specular>
+          <pbr><metal><albedo_map>materials/uydu.jpg</albedo_map><metalness>0</metalness><roughness>1</roughness></metal></pbr>
+        </material>
+      </visual>
+      <visual name="cevre">
+        <geometry><mesh><uri>meshes/cevre.obj</uri></mesh></geometry>
+        <material><ambient>0.11 0.15 0.08 1</ambient><diffuse>0.11 0.15 0.08 1</diffuse><specular>0 0 0 1</specular></material>
+      </visual>
+      <visual name="govdeler">
+        <geometry><mesh><uri>meshes/govde.obj</uri></mesh></geometry>
+        <material><ambient>0.20 0.14 0.09 1</ambient><diffuse>0.20 0.14 0.09 1</diffuse><specular>0 0 0 1</specular></material>
+      </visual>
+      <visual name="agac_0">
+        <geometry><mesh><uri>meshes/agac_0.obj</uri></mesh></geometry>
+        <material><ambient>0.10 0.20 0.06 1</ambient><diffuse>0.10 0.20 0.06 1</diffuse><specular>0 0 0 1</specular></material>
+      </visual>
+      <visual name="agac_1">
+        <geometry><mesh><uri>meshes/agac_1.obj</uri></mesh></geometry>
+        <material><ambient>0.14 0.25 0.08 1</ambient><diffuse>0.14 0.25 0.08 1</diffuse><specular>0 0 0 1</specular></material>
+      </visual>
+      <visual name="agac_2">
+        <geometry><mesh><uri>meshes/agac_2.obj</uri></mesh></geometry>
+        <material><ambient>0.07 0.15 0.05 1</ambient><diffuse>0.07 0.15 0.05 1</diffuse><specular>0 0 0 1</specular></material>
+      </visual>
+      <visual name="agac_3">
+        <geometry><mesh><uri>meshes/agac_3.obj</uri></mesh></geometry>
+        <material><ambient>0.20 0.27 0.10 1</ambient><diffuse>0.20 0.27 0.10 1</diffuse><specular>0 0 0 1</specular></material>
+      </visual>
+      <visual name="duvarlar">
+        <geometry><mesh><uri>meshes/duvar.obj</uri></mesh></geometry>
+        <material><ambient>0.72 0.62 0.52 1</ambient><diffuse>0.72 0.62 0.52 1</diffuse><specular>0 0 0 1</specular></material>
+      </visual>
+      <visual name="catilar">
+        <geometry><mesh><uri>meshes/cati.obj</uri></mesh></geometry>
+        <material><ambient>0.45 0.22 0.16 1</ambient><diffuse>0.45 0.22 0.16 1</diffuse><specular>0 0 0 1</specular></material>
+      </visual>
+      <collision name="kiyi_000"><pose>111.47 -49.70 -0.394 0.286 0 -1.7890</pose><geometry><box><size>3.57 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_001"><pose>112.15 -46.61 -0.394 0.286 0 -1.7890</pose><geometry><box><size>3.57 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_002"><pose>112.87 -43.37 -0.394 0.286 0 -1.7885</pose><geometry><box><size>3.87 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_003"><pose>113.62 -39.98 -0.394 0.286 0 -1.7885</pose><geometry><box><size>3.87 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_004"><pose>113.67 -37.21 -0.394 0.286 0 -1.3606</pose><geometry><box><size>3.47 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_005"><pose>112.97 -33.94 -0.394 0.286 0 -1.3607</pose><geometry><box><size>4.02 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_006"><pose>112.22 -30.40 -0.394 0.286 0 -1.3607</pose><geometry><box><size>4.02 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_007"><pose>110.86 -27.74 -0.394 0.286 0 -0.8380</pose><geometry><box><size>4.03 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_008"><pose>108.63 -25.26 -0.394 0.286 0 -0.8368</pose><geometry><box><size>3.43 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_009"><pose>106.60 -23.01 -0.394 0.286 0 -0.8368</pose><geometry><box><size>3.43 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_010"><pose>105.11 -21.54 -0.394 0.286 0 -0.6605</pose><geometry><box><size>1.93 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_011"><pose>103.10 -19.99 -0.394 0.286 0 -0.6559</pose><geometry><box><size>3.96 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_012"><pose>100.28 -17.82 -0.394 0.286 0 -0.6559</pose><geometry><box><size>3.96 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_013"><pose>96.76 -15.10 -0.394 0.286 0 -0.6578</pose><geometry><box><size>5.73 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_014"><pose>92.53 -11.84 -0.394 0.286 0 -0.6560</pose><geometry><box><size>5.74 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_015"><pose>88.30 -8.58 -0.394 0.286 0 -0.6560</pose><geometry><box><size>5.74 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_016"><pose>85.49 -6.42 -0.394 0.286 0 -0.6560</pose><geometry><box><size>2.15 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_017"><pose>83.15 -4.62 -0.394 0.286 0 -0.6567</pose><geometry><box><size>4.55 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_018"><pose>79.86 -2.08 -0.394 0.286 0 -0.6567</pose><geometry><box><size>4.55 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_019"><pose>76.57 0.45 -0.394 0.286 0 -0.6567</pose><geometry><box><size>4.55 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_020"><pose>74.21 2.27 -0.394 0.286 0 -0.6567</pose><geometry><box><size>2.22 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_021"><pose>71.39 4.45 -0.394 0.286 0 -0.6559</pose><geometry><box><size>5.71 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_022"><pose>67.18 7.69 -0.394 0.286 0 -0.6559</pose><geometry><box><size>5.71 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_023"><pose>62.93 10.96 -0.394 0.286 0 -0.6568</pose><geometry><box><size>5.80 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_024"><pose>59.39 13.68 -0.394 0.286 0 -0.6566</pose><geometry><box><size>3.92 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_025"><pose>56.60 15.83 -0.394 0.286 0 -0.6566</pose><geometry><box><size>3.92 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_026"><pose>53.43 18.28 -0.394 0.286 0 -0.6566</pose><geometry><box><size>4.89 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_027"><pose>49.88 21.02 -0.394 0.286 0 -0.6566</pose><geometry><box><size>4.89 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_028"><pose>46.73 23.44 -0.394 0.286 0 -0.6562</pose><geometry><box><size>3.86 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_029"><pose>43.72 25.76 -0.394 0.286 0 -0.6567</pose><geometry><box><size>4.55 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_030"><pose>40.43 28.30 -0.394 0.286 0 -0.6567</pose><geometry><box><size>4.55 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_031"><pose>37.14 30.83 -0.394 0.286 0 -0.6567</pose><geometry><box><size>4.55 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_032"><pose>35.45 32.14 -0.394 0.286 0 -0.6610</pose><geometry><box><size>0.51 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_033"><pose>33.78 33.42 -0.394 0.286 0 -0.6560</pose><geometry><box><size>4.51 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_034"><pose>30.53 35.93 -0.394 0.286 0 -0.6560</pose><geometry><box><size>4.51 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_035"><pose>27.27 38.43 -0.394 0.286 0 -0.6560</pose><geometry><box><size>4.51 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_036"><pose>24.17 40.82 -0.394 0.286 0 -0.6570</pose><geometry><box><size>4.10 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_037"><pose>21.51 42.88 -0.394 0.286 0 -0.6560</pose><geometry><box><size>3.44 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_038"><pose>19.10 44.73 -0.394 0.286 0 -0.6560</pose><geometry><box><size>3.44 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_039"><pose>16.52 48.60 -0.394 0.286 0 -1.1757</pose><geometry><box><size>5.88 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_040"><pose>15.26 51.63 -0.394 0.286 0 -1.1767</pose><geometry><box><size>1.49 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_041"><pose>14.51 53.42 -0.394 0.286 0 -1.1763</pose><geometry><box><size>3.18 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_042"><pose>13.65 56.75 -0.394 0.286 0 -1.4289</pose><geometry><box><size>4.04 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_043"><pose>13.14 60.36 -0.394 0.286 0 -1.4289</pose><geometry><box><size>4.04 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_044"><pose>12.60 64.14 -0.394 0.286 0 -1.4278</pose><geometry><box><size>4.40 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_045"><pose>12.03 68.10 -0.394 0.286 0 -1.4278</pose><geometry><box><size>4.40 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_046"><pose>11.51 70.89 -0.394 0.286 0 -1.3032</pose><geometry><box><size>2.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_047"><pose>10.57 74.26 -0.394 0.286 0 -1.2976</pose><geometry><box><size>5.48 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_048"><pose>9.20 79.15 -0.394 0.286 0 -1.2976</pose><geometry><box><size>5.48 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_049"><pose>8.04 83.29 -0.394 0.286 0 -1.2956</pose><geometry><box><size>3.93 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_050"><pose>7.44 84.35 -0.394 0.286 0 -0.0852</pose><geometry><box><size>2.40 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_051"><pose>3.98 84.65 -0.394 0.286 0 -0.0871</pose><geometry><box><size>5.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_052"><pose>-0.94 85.08 -0.394 0.286 0 -0.0871</pose><geometry><box><size>5.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_053"><pose>-6.18 85.53 -0.394 0.286 0 -0.0864</pose><geometry><box><size>5.96 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_054"><pose>-11.49 87.04 -0.394 0.286 0 -0.4910</pose><geometry><box><size>5.30 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_055"><pose>-16.05 89.47 -0.394 0.286 0 -0.4883</pose><geometry><box><size>5.84 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_056"><pose>-19.29 91.20 -0.394 0.286 0 -0.4918</pose><geometry><box><size>2.31 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_057"><pose>-21.78 92.43 -0.394 0.286 0 -0.4445</pose><geometry><box><size>4.14 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_058"><pose>-25.93 94.41 -0.394 0.286 0 -0.4440</pose><geometry><box><size>5.86 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_059"><pose>-30.86 96.75 -0.394 0.286 0 -0.4440</pose><geometry><box><size>5.86 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_060"><pose>-34.27 98.38 -0.394 0.286 0 -0.4465</pose><geometry><box><size>2.48 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_061"><pose>-36.21 99.97 -0.394 0.286 0 -0.9235</pose><geometry><box><size>2.51 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_062"><pose>-38.53 103.05 -0.394 0.286 0 -0.9280</pose><geometry><box><size>6.00 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_063"><pose>-41.88 107.53 -0.394 0.286 0 -0.9280</pose><geometry><box><size>6.00 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_064"><pose>-43.87 110.18 -0.394 0.286 0 -0.9312</pose><geometry><box><size>1.42 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_065"><pose>-45.28 112.07 -0.394 0.286 0 -0.9278</pose><geometry><box><size>4.09 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_066"><pose>-46.70 115.78 -0.394 0.286 0 -1.4992</pose><geometry><box><size>3.82 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_067"><pose>-46.94 119.19 -0.394 0.286 0 -1.4992</pose><geometry><box><size>3.82 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_068"><pose>-47.18 122.52 -0.394 0.286 0 -1.4999</pose><geometry><box><size>3.65 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_069"><pose>-47.97 123.35 -0.394 0.286 0 -0.0868</pose><geometry><box><size>3.57 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_070"><pose>-51.13 123.63 -0.394 0.286 0 -0.0868</pose><geometry><box><size>3.57 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_071"><pose>-55.17 123.98 -0.394 0.286 0 -0.0881</pose><geometry><box><size>5.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_072"><pose>-60.10 124.42 -0.394 0.286 0 -0.0881</pose><geometry><box><size>5.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_073"><pose>-62.74 124.65 -0.394 0.286 0 -0.0768</pose><geometry><box><size>0.79 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_074"><pose>-64.94 126.19 -0.394 0.286 0 -0.7324</pose><geometry><box><size>4.21 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_075"><pose>-67.77 128.73 -0.394 0.286 0 -0.7324</pose><geometry><box><size>4.21 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_076"><pose>-69.96 130.70 -0.394 0.286 0 -0.7342</pose><geometry><box><size>2.47 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_077"><pose>-71.98 132.96 -0.394 0.286 0 -0.9033</pose><geometry><box><size>4.07 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_078"><pose>-74.20 135.78 -0.394 0.286 0 -0.9014</pose><geometry><box><size>3.91 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_079"><pose>-76.38 138.53 -0.394 0.286 0 -0.9014</pose><geometry><box><size>3.91 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_080"><pose>-78.52 141.23 -0.394 0.286 0 -0.9023</pose><geometry><box><size>3.76 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_081"><pose>-80.60 143.87 -0.394 0.286 0 -0.9023</pose><geometry><box><size>3.76 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_082"><pose>-81.66 144.91 -0.394 0.286 0 -0.1345</pose><geometry><box><size>1.74 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_083"><pose>-84.69 145.32 -0.394 0.286 0 -0.1333</pose><geometry><box><size>5.18 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_084"><pose>-89.43 145.95 -0.394 0.286 0 -0.1333</pose><geometry><box><size>5.18 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_085"><pose>-92.48 146.63 -0.394 0.286 0 -0.6716</pose><geometry><box><size>0.90 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_086"><pose>-94.39 148.16 -0.394 0.286 0 -0.6740</pose><geometry><box><size>4.79 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_087"><pose>-97.71 150.81 -0.394 0.286 0 -0.6744</pose><geometry><box><size>4.52 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_088"><pose>-100.93 153.38 -0.394 0.286 0 -0.6744</pose><geometry><box><size>4.52 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_089"><pose>-103.98 155.83 -0.394 0.286 0 -0.6747</pose><geometry><box><size>4.11 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_090"><pose>-106.88 158.15 -0.394 0.286 0 -0.6747</pose><geometry><box><size>4.11 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_091"><pose>-109.31 160.09 -0.394 0.286 0 -0.6747</pose><geometry><box><size>2.90 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_092"><pose>-111.50 162.41 -0.394 0.286 0 -0.9151</pose><geometry><box><size>3.84 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_093"><pose>-113.61 165.14 -0.394 0.286 0 -0.9120</pose><geometry><box><size>3.87 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_094"><pose>-115.74 167.89 -0.394 0.286 0 -0.9120</pose><geometry><box><size>3.87 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_095"><pose>-118.20 171.08 -0.394 0.286 0 -0.9136</pose><geometry><box><size>4.99 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_096"><pose>-121.01 174.71 -0.394 0.286 0 -0.9136</pose><geometry><box><size>4.99 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_097"><pose>-122.54 176.69 -0.394 0.286 0 -0.8961</pose><geometry><box><size>0.85 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_098"><pose>-124.40 176.76 -0.394 0.286 0 -0.1102</pose><geometry><box><size>5.22 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_099"><pose>-129.19 177.29 -0.394 0.286 0 -0.1102</pose><geometry><box><size>5.22 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_100"><pose>-134.06 177.83 -0.394 0.286 0 -0.1111</pose><geometry><box><size>5.36 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_101"><pose>-138.99 178.38 -0.394 0.286 0 -0.1111</pose><geometry><box><size>5.36 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_102"><pose>-139.99 177.35 -0.394 0.286 0 1.7180</pose><geometry><box><size>5.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_103"><pose>-139.26 172.46 -0.394 0.286 0 1.7180</pose><geometry><box><size>5.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_104"><pose>-138.54 167.57 -0.394 0.286 0 1.7170</pose><geometry><box><size>5.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_105"><pose>-137.82 162.68 -0.394 0.286 0 1.7170</pose><geometry><box><size>5.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_106"><pose>-137.30 159.15 -0.394 0.286 0 1.7165</pose><geometry><box><size>2.60 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_107"><pose>-136.65 156.27 -0.394 0.286 0 1.8355</pose><geometry><box><size>4.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_108"><pose>-135.62 152.47 -0.394 0.286 0 1.8355</pose><geometry><box><size>4.34 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_109"><pose>-134.50 148.32 -0.394 0.286 0 1.8335</pose><geometry><box><size>5.06 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_110"><pose>-133.23 144.99 -0.394 0.286 0 2.0946</pose><geometry><box><size>3.45 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_111"><pose>-131.71 142.35 -0.394 0.286 0 2.0946</pose><geometry><box><size>3.45 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_112"><pose>-130.78 140.76 -0.394 0.286 0 2.1033</pose><geometry><box><size>1.05 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_113"><pose>-129.69 138.87 -0.394 0.286 0 2.0943</pose><geometry><box><size>4.10 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_114"><pose>-127.84 135.66 -0.394 0.286 0 2.0943</pose><geometry><box><size>4.10 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_115"><pose>-126.14 132.63 -0.394 0.286 0 2.0666</pose><geometry><box><size>3.59 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_116"><pose>-124.22 129.07 -0.394 0.286 0 2.0641</pose><geometry><box><size>5.30 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_117"><pose>-121.90 124.75 -0.394 0.286 0 2.0641</pose><geometry><box><size>5.30 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_118"><pose>-120.64 122.40 -0.394 0.286 0 2.0458</pose><geometry><box><size>0.79 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_119"><pose>-120.34 121.96 -0.394 0.286 0 2.1981</pose><geometry><box><size>1.39 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_120"><pose>-119.12 120.26 -0.394 0.286 0 2.1923</pose><geometry><box><size>3.59 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_121"><pose>-117.26 117.67 -0.394 0.286 0 2.1923</pose><geometry><box><size>3.59 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_122"><pose>-114.51 114.12 -0.394 0.286 0 2.2508</pose><geometry><box><size>6.32 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_123"><pose>-111.82 110.80 -0.394 0.286 0 2.2544</pose><geometry><box><size>3.04 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_124"><pose>-110.89 109.63 -0.394 0.286 0 2.1112</pose><geometry><box><size>0.46 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_125"><pose>-109.39 107.80 -0.394 0.286 0 2.2531</pose><geometry><box><size>5.35 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_126"><pose>-106.27 103.96 -0.394 0.286 0 2.2531</pose><geometry><box><size>5.35 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_127"><pose>-102.92 99.84 -0.394 0.286 0 2.2527</pose><geometry><box><size>6.08 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_128"><pose>-100.51 96.86 -0.394 0.286 0 2.2526</pose><geometry><box><size>2.38 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_129"><pose>-98.79 94.00 -0.394 0.286 0 2.0459</pose><geometry><box><size>4.71 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_130"><pose>-96.88 90.30 -0.394 0.286 0 2.0450</pose><geometry><box><size>4.42 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_131"><pose>-95.05 86.72 -0.394 0.286 0 2.0450</pose><geometry><box><size>4.42 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_132"><pose>-93.21 83.78 -0.394 0.286 0 2.2300</pose><geometry><box><size>3.71 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_133"><pose>-91.73 81.86 -0.394 0.286 0 2.2273</pose><geometry><box><size>1.94 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_134"><pose>-89.60 79.11 -0.394 0.286 0 2.2305</pose><geometry><box><size>5.82 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_135"><pose>-86.28 74.83 -0.394 0.286 0 2.2305</pose><geometry><box><size>5.82 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_136"><pose>-84.56 72.60 -0.394 0.286 0 2.1815</pose><geometry><box><size>0.52 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_137"><pose>-83.75 70.74 -0.394 0.286 0 1.9588</pose><geometry><box><size>3.89 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_138"><pose>-82.43 67.51 -0.394 0.286 0 1.9588</pose><geometry><box><size>3.89 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_139"><pose>-81.69 65.88 -0.394 0.286 0 2.2836</pose><geometry><box><size>1.18 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_140"><pose>-80.30 64.27 -0.394 0.286 0 2.2829</pose><geometry><box><size>3.87 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_141"><pose>-78.48 62.15 -0.394 0.286 0 2.2789</pose><geometry><box><size>2.51 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_142"><pose>-76.54 59.14 -0.394 0.286 0 2.0756</pose><geometry><box><size>5.07 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_143"><pose>-74.28 55.05 -0.394 0.286 0 2.0756</pose><geometry><box><size>5.07 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_144"><pose>-72.30 51.46 -0.394 0.286 0 2.0751</pose><geometry><box><size>3.92 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_145"><pose>-71.39 49.79 -0.394 0.286 0 1.9513</pose><geometry><box><size>0.45 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_146"><pose>-70.48 48.23 -0.394 0.286 0 2.0990</pose><geometry><box><size>4.25 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_147"><pose>-68.54 44.91 -0.394 0.286 0 2.0990</pose><geometry><box><size>4.25 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_148"><pose>-66.35 41.15 -0.394 0.286 0 2.0956</pose><geometry><box><size>5.23 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_149"><pose>-64.17 37.06 -0.394 0.286 0 2.0241</pose><geometry><box><size>4.72 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_150"><pose>-62.75 34.33 -0.394 0.286 0 2.1061</pose><geometry><box><size>2.40 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_151"><pose>-61.92 32.93 -0.394 0.286 0 2.1029</pose><geometry><box><size>1.64 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_152"><pose>-61.10 31.53 -0.394 0.286 0 2.1035</pose><geometry><box><size>2.41 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_153"><pose>-59.87 28.76 -0.394 0.286 0 1.9223</pose><geometry><box><size>4.12 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_154"><pose>-58.59 25.27 -0.394 0.286 0 1.9223</pose><geometry><box><size>4.12 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_155"><pose>-57.15 21.35 -0.394 0.286 0 1.9233</pose><geometry><box><size>5.03 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_156"><pose>-55.68 17.95 -0.394 0.286 0 2.0656</pose><geometry><box><size>3.49 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_157"><pose>-54.21 15.23 -0.394 0.286 0 2.0656</pose><geometry><box><size>3.49 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_158"><pose>-53.07 13.11 -0.394 0.286 0 2.0679</pose><geometry><box><size>2.14 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_159"><pose>-52.17 11.32 -0.394 0.286 0 2.0074</pose><geometry><box><size>2.55 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_160"><pose>-50.97 8.77 -0.394 0.286 0 2.0100</pose><geometry><box><size>3.88 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_161"><pose>-49.49 5.62 -0.394 0.286 0 2.0100</pose><geometry><box><size>3.88 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_162"><pose>-48.72 3.98 -0.394 0.286 0 2.0344</pose><geometry><box><size>0.60 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_163"><pose>-48.24 1.79 -0.394 0.286 0 1.7564</pose><geometry><box><size>4.14 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_164"><pose>-47.55 -1.89 -0.394 0.286 0 1.7564</pose><geometry><box><size>4.14 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_165"><pose>-47.15 -5.00 -0.394 0.286 0 1.6063</pose><geometry><box><size>2.65 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_166"><pose>-47.03 -8.22 -0.394 0.286 0 1.6090</pose><geometry><box><size>4.59 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_167"><pose>-47.02 -13.17 -0.394 0.286 0 1.5458</pose><geometry><box><size>5.99 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_168"><pose>-47.12 -17.48 -0.394 0.286 0 1.5478</pose><geometry><box><size>3.44 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_169"><pose>-47.61 -21.74 -0.394 0.286 0 1.4044</pose><geometry><box><size>5.65 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_170"><pose>-47.97 -24.86 -0.394 0.286 0 1.6476</pose><geometry><box><size>1.96 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_171"><pose>-47.79 -27.32 -0.394 0.286 0 1.6452</pose><geometry><box><size>3.76 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_172"><pose>-47.54 -30.68 -0.394 0.286 0 1.6452</pose><geometry><box><size>3.76 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_173"><pose>-47.38 -33.95 -0.394 0.286 0 1.5871</pose><geometry><box><size>3.47 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_174"><pose>-47.32 -37.38 -0.394 0.286 0 1.5893</pose><geometry><box><size>4.19 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_175"><pose>-45.47 -40.71 -0.394 0.286 0 2.3527</pose><geometry><box><size>6.39 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_176"><pose>-43.22 -42.69 -0.394 0.286 0 2.9457</pose><geometry><box><size>1.74 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_177"><pose>-40.72 -43.19 -0.394 0.286 0 2.9434</pose><geometry><box><size>4.16 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_178"><pose>-37.04 -43.93 -0.394 0.286 0 2.9434</pose><geometry><box><size>4.16 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_179"><pose>-33.95 -44.55 -0.394 0.286 0 2.9434</pose><geometry><box><size>2.94 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_180"><pose>-30.24 -45.29 -0.394 0.286 0 2.9434</pose><geometry><box><size>5.43 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_181"><pose>-25.31 -46.28 -0.394 0.286 0 2.9434</pose><geometry><box><size>5.43 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_182"><pose>-20.79 -47.19 -0.394 0.286 0 2.9442</pose><geometry><box><size>4.58 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_183"><pose>-16.09 -47.49 -0.394 0.286 0 -3.1104</pose><geometry><box><size>6.16 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_184"><pose>-10.75 -47.32 -0.394 0.286 0 -3.1091</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_185"><pose>-5.82 -47.16 -0.394 0.286 0 -3.1091</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_186"><pose>-0.89 -47.00 -0.394 0.286 0 -3.1101</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_187"><pose>4.04 -46.85 -0.394 0.286 0 -3.1101</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_188"><pose>8.96 -46.69 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_189"><pose>13.89 -46.54 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_190"><pose>18.82 -46.38 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_191"><pose>23.75 -46.23 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_192"><pose>28.68 -46.07 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_193"><pose>33.61 -45.92 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_194"><pose>38.54 -45.76 -0.394 0.286 0 -3.1091</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_195"><pose>43.47 -45.60 -0.394 0.286 0 -3.1091</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_196"><pose>48.40 -45.44 -0.394 0.286 0 -3.1101</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_197"><pose>53.33 -45.29 -0.394 0.286 0 -3.1101</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_198"><pose>58.25 -45.13 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_199"><pose>63.18 -44.98 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_200"><pose>68.11 -44.82 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_201"><pose>73.04 -44.67 -0.394 0.286 0 -3.1102</pose><geometry><box><size>5.33 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_202"><pose>77.02 -44.54 -0.394 0.286 0 -3.1086</pose><geometry><box><size>3.43 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_203"><pose>80.05 -44.44 -0.394 0.286 0 -3.1086</pose><geometry><box><size>3.43 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_204"><pose>80.61 -45.51 -0.394 0.286 0 -1.3909</pose><geometry><box><size>0.51 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_205"><pose>80.13 -43.25 -0.394 0.286 0 -1.3625</pose><geometry><box><size>4.97 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_206"><pose>79.18 -38.78 -0.394 0.286 0 -1.3625</pose><geometry><box><size>4.97 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_207"><pose>78.81 -35.70 -0.394 0.286 0 -1.7932</pose><geometry><box><size>1.26 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_208"><pose>79.53 -32.47 -0.394 0.286 0 -1.7893</pose><geometry><box><size>6.17 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_209"><pose>83.67 -29.90 -0.394 0.286 0 2.7249</pose><geometry><box><size>5.07 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_210"><pose>87.91 -31.78 -0.394 0.286 0 2.7231</pose><geometry><box><size>5.00 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_211"><pose>92.11 -33.65 -0.394 0.286 0 2.7231</pose><geometry><box><size>5.00 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_212"><pose>94.94 -34.91 -0.394 0.286 0 2.7259</pose><geometry><box><size>1.98 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_213"><pose>98.32 -36.41 -0.394 0.286 0 2.7234</pose><geometry><box><size>6.21 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_214"><pose>100.98 -40.50 -0.394 0.286 0 1.2597</pose><geometry><box><size>3.96 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_215"><pose>99.89 -43.89 -0.394 0.286 0 1.2597</pose><geometry><box><size>3.96 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_216"><pose>98.87 -47.05 -0.394 0.286 0 1.2583</pose><geometry><box><size>3.47 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_217"><pose>97.92 -49.97 -0.394 0.286 0 1.2583</pose><geometry><box><size>3.47 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_218"><pose>98.65 -51.58 -0.394 0.286 0 2.4613</pose><geometry><box><size>4.31 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_219"><pose>101.85 -53.39 -0.394 0.286 0 2.7828</pose><geometry><box><size>4.59 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_220"><pose>103.91 -53.79 -0.394 0.286 0 -2.7477</pose><geometry><box><size>2.20 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_221"><pose>106.48 -52.72 -0.394 0.286 0 -2.7466</pose><geometry><box><size>4.18 5.2 0.2</size></box></geometry></collision>
+      <collision name="kiyi_222"><pose>109.97 -51.26 -0.394 0.286 0 -2.7466</pose><geometry><box><size>4.18 5.2 0.2</size></box></geometry></collision>
+    </link>
+  </model>
+</sdf>

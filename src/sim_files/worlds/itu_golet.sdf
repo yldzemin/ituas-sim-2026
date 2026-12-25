@@ -2,8 +2,7 @@
 <sdf version="1.9">
   <world name="itu_golet">
 
-    <!-- 4 ms. 1 ms'de govdedeki ~500 kaldirma elemani
-         her adimda hesaplandigi icin simulasyon gercek zamanin yarisinda kaliyordu. -->
+    <!-- 4 ms: su fizigi 1-8 ms arasinda ayni sonucu verir, 4 ms islemciyi en az yoran guvenli deger -->
     <physics name="4ms" type="ignored">
       <max_step_size>0.004</max_step_size>
       <real_time_factor>1.0</real_time_factor>
@@ -25,22 +24,31 @@
       <ambient>0.6 0.6 0.6 1</ambient>
       <background>0.7 0.8 0.9 1</background>
       <shadows>true</shadows>
+      <grid>false</grid>
+      <sky/>
     </scene>
 
     <light type="directional" name="sun">
       <cast_shadows>true</cast_shadows>
+      <visualize>false</visualize>
       <pose>0 0 10 0 0 0</pose>
       <diffuse>0.9 0.9 0.9 1</diffuse>
       <specular>0.2 0.2 0.2 1</specular>
       <direction>-0.5 0.1 -0.9</direction>
     </light>
 
-    <!-- Su yuzeyi: sadece gorsel, carpisma yok (tekne icinden gecebilmeli) -->
-    <!-- VRX hareketli su yuzeyi (sadece gorsel) -->
+    <!-- Su, dalga, akinti ve ruzgar. Buradaki degerler baslangic icindir; launch argumanlari ve
+         kontrol paneli calisirken degistirir. Butun anahtarlar: water_physics/src/hydro/Settings.hh -->
+    <plugin filename="libItuasWaterWorld.so" name="ituas::WaterWorld">
+      <param name="water.depth">3.0</param>
+      <param name="waves.fetch">150</param>
+    </plugin>
+
+    <!-- Su yuzeyi: sadece gorsel, carpisma yok. Fizikteki dalgalarin aynisini cizer -->
     <include>
       <name>water</name>
       <pose>0 0 0 0 0 0</pose>
-      <uri>coast_waves</uri>
+      <uri>ituas_water</uri>
     </include>
 
     <!-- Golet tabani: 3 m derinlikte -->
@@ -70,22 +78,6 @@
         </visual>
       </link>
     </model>
-
-      <!-- VRX ruzgar (USVWind). Launch argumanlari wind_speed / wind_dir / wind_gust bu degerleri ezer.
-         coeff_vector WAM-V'ninkinin ruzgar alanina gore kucultulmus tahminidir. -->
-    <plugin filename="libUSVWind.so" name="vrx::USVWind">
-      <wind_obj>
-        <name>boat</name>
-        <link_name>boat::base_link</link_name>
-        <coeff_vector>0.05 0.05 0.03</coeff_vector>
-      </wind_obj>
-      <wind_direction>0.0</wind_direction>
-      <wind_mean_velocity>0.0</wind_mean_velocity>
-      <var_wind_gain_constants>0.0</var_wind_gain_constants>
-      <var_wind_time_constants>2</var_wind_time_constants>
-      <random_seed>10</random_seed>
-      <update_rate>10</update_rate>
-    </plugin>
 
 </world>
 </sdf>
