@@ -41,3 +41,5 @@ compile_commands.json
 
 # --- Yerel ayarlar / gizli bilgiler ---
 .env
+*.code-workspace
+browse.vc.db*
