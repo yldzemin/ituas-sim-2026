@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>sim_control</name>
+  <version>0.1.0</version>
+  <description>ITUAS simulasyon kontrolu: ortam, su, dalga, akinti, ruzgar, surtunme ve sensor kirliliklerini
+    tikleyerek secmeye yarayan panel; world olusturucu; sensor bozucu node.</description>
+
+  <maintainer email="mehmet@example.com">Mehmet</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>gz_transport_vendor</exec_depend>
+  <exec_depend>gz_msgs_vendor</exec_depend>
+  <exec_depend>water_physics</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-qt5-bindings</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
