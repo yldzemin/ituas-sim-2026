@@ -73,7 +73,7 @@ class FakeMonitor:
         return [TopicStatus(name, f'{type(m).__module__.split(".")[0]}/msg/{type(m).__name__}', True, ('robot',), (),
                             10.0, 100.0, 0.0) for name, (_, m) in sorted(self.last.items())]
 
-    def reader(self, name):
+    def reader(self, name, whole=False):
         reader = FakeReader(self, name)
         reader.waiting += [self.last[name]] if name in self.last else []
         self.readers.append(reader)

@@ -79,13 +79,16 @@ class Topic:
 
 
 class Reader:
-    """Bir topicin mesajlarini biriktirir. Ayni topicin birden cok okuyucusu olabilir"""
+    """Bir topicin mesajlarini biriktirir. Ayni topicin birden cok okuyucusu olabilir.
 
-    def __init__(self, monitor, name):
-        self.name, self._monitor, self._waiting = name, monitor, deque(maxlen=2000)
+    whole: buyuk mesajlar da birikir; her mesaji oncekinin ustune eklenen topicler (isaretler) icin.
+    """
+
+    def __init__(self, monitor, name, whole=False):
+        self.name, self.whole, self._monitor, self._waiting = name, whole, monitor, deque(maxlen=2000)
 
     def put(self, stamp, raw, message):
-        if len(raw) > LARGE:
+        if len(raw) > LARGE and not self.whole:
             self._waiting.clear()
         self._waiting.append((stamp, raw, message))
 
@@ -134,9 +137,9 @@ class TopicMonitor:
         with self.lock:
             return [self._topics[name].status(now) for name in sorted(self._topics)]
 
-    def reader(self, name):
+    def reader(self, name, whole=False):
         """name icin yeni bir okuyucu. Topic henuz yoksa gorununce baslar; eldeki son mesaj hemen verilir"""
-        reader = Reader(self, name)
+        reader = Reader(self, name, whole)
         with self.lock:
             self.readers.add(reader)
             topic = self._topics.get(name)
