@@ -1,4 +1,4 @@
-"""Simulasyonu ayri bir surec olarak baslatir ve kapatir"""
+"""Baska programlari kendi oturumlarinda baslatir ve geride surec birakmadan kapatir"""
 import os
 import signal
 import subprocess
@@ -9,40 +9,41 @@ LAST_CONFIG = os.path.join(FOLDER, 'son_ayarlar.yaml')
 LOG = os.path.join(FOLDER, 'simulasyon.log')
 
 
-class SimulationProcess:
-    COMMAND = ('ros2', 'launch', 'sim_files', 'start_sim.launch.py')
+class Session:
+    """Kendi oturumunda calisan program. Once Ctrl+C gonderilir, kapanmazsa oturumdaki herkes zorla kapatilir"""
     PATIENCE = 12.0                           # s, kendiliginden kapanmasi icin beklenen sure
 
     def __init__(self):
         self.process, self._asked, self._dirty = None, None, False
+
+    def _begin(self, process):
+        self.process, self._asked, self._dirty = process, None, True
 
     @property
     def running(self):
         return self.process is not None and self.process.poll() is None
 
     @property
+    def asked(self):
+        """Kapanmasini biz mi istedik"""
+        return self._asked is not None
+
+    @property
     def stopping(self):
-        return self.running and self._asked is not None
+        return self.running and self.asked
 
     @property
     def failed(self):
         """Biz istemeden mi kapandi"""
-        return self.process is not None and self.process.poll() is not None and self._asked is None
-
-    def start(self, config):
-        config.save(LAST_CONFIG, 'Panelden en son başlatılan simülasyon')
-        self._asked = None
-        with open(LOG, 'w') as log:
-            # Kendi oturumunda calisir: panel kapansa da simulasyon istenirse acik kalabilir
-            self.process = subprocess.Popen(
-                [*self.COMMAND, 'config:=' + LAST_CONFIG],
-                stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
-        self._dirty = True
+        return self.process is not None and not self.running and not self.asked
 
     def stop(self):
-        if self.running and self._asked is None:
+        if self.running and not self.asked:
             self._asked = time.monotonic()
-            os.killpg(self.process.pid, signal.SIGINT)
+            try:
+                os.killpg(self.process.pid, signal.SIGINT)
+            except ProcessLookupError:        # daha yeni baslamis, kendi grubunu kuramamis
+                self.process.send_signal(signal.SIGINT)
 
     def poll(self):
         """Arada bir cagrilir: kapanmayan ya da kapanistan sonra geride kalan surecleri zorla kapatir"""
@@ -62,7 +63,7 @@ class SimulationProcess:
         self.poll()
 
     def _members(self):
-        """Simulasyonun oturumundaki surecler. Gazebo kendi surec grubunu acar, grup sinyali ona ulasmaz"""
+        """Oturumdaki surecler. Gazebo kendi surec grubunu acar, grup sinyali ona ulasmaz"""
         found = []
         for name in os.listdir('/proc'):
             try:
@@ -71,6 +72,17 @@ class SimulationProcess:
             except OSError:                   # bu arada kapanmis
                 pass
         return found
+
+
+class SimulationProcess(Session):
+    COMMAND = ('ros2', 'launch', 'sim_files', 'start_sim.launch.py')
+
+    def start(self, config):
+        config.save(LAST_CONFIG, 'Panelden en son başlatılan simülasyon')
+        with open(LOG, 'w') as log:
+            # Kendi oturumunda calisir: panel kapansa da simulasyon istenirse acik kalabilir
+            self._begin(subprocess.Popen([*self.COMMAND, 'config:=' + LAST_CONFIG], stdout=log,
+                                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True))
 
     @staticmethod
     def log_tail(lines=200):

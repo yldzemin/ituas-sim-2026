@@ -16,6 +16,20 @@ FORCES = (
 )
 
 
+def draw_boat(g, center, yaw):
+    """Iki govdeli tekne simgesi; yaw = 0 saga bakar"""
+    g.save()
+    g.translate(center)
+    g.rotate(-math.degrees(yaw))
+    g.setPen(Qt.NoPen)
+    g.setBrush(BOAT)
+    for side in (-1, 1):
+        g.drawPolygon(QPolygonF([QPointF(-15, side * 7 - 3), QPointF(9, side * 7 - 3), QPointF(18, side * 7),
+                                 QPointF(9, side * 7 + 3), QPointF(-15, side * 7 + 3)]))
+    g.drawRect(QRectF(-9, -7, 14, 14))
+    g.restore()
+
+
 class Compass(QWidget):
     """Dunyaya yukaridan bakis: sag +x (dogu), yukari +y (kuzey). Oklar gidilen yonu gosterir"""
 
@@ -48,16 +62,7 @@ class Compass(QWidget):
             q = c + QPointF(math.cos(a), -math.sin(a)) * (radius - 18)
             g.drawText(QRectF(q.x() - 14, q.y() - 8, 28, 16), Qt.AlignCenter, name)
         if self.yaw is not None:
-            g.save()
-            g.translate(c)
-            g.rotate(-math.degrees(self.yaw))
-            g.setPen(Qt.NoPen)
-            g.setBrush(BOAT)
-            for side in (-1, 1):
-                g.drawPolygon(QPolygonF([QPointF(-15, side * 7 - 3), QPointF(9, side * 7 - 3), QPointF(18, side * 7),
-                                         QPointF(9, side * 7 + 3), QPointF(-15, side * 7 + 3)]))
-            g.drawRect(QRectF(-9, -7, 14, 14))
-            g.restore()
+            draw_boat(g, c, self.yaw)
         for i, (_, color, x, y, _, full) in enumerate(self.arrows):
             size = math.hypot(x, y)
             if size > 1e-3:                   # ayni yone gidenler ust uste binmesin diye yan yana cizilir

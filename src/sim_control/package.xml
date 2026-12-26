@@ -3,15 +3,23 @@
   <name>sim_control</name>
   <version>0.1.0</version>
   <description>ITUAS simulasyon kontrolu: ortam, su, dalga, akinti, ruzgar, surtunme ve sensor kirliliklerini
-    tikleyerek secmeye yarayan panel; world olusturucu; sensor bozucu node.</description>
+    tikleyerek secmeye, script calistirmaya, topicleri ve 3B sahneyi izlemeye yarayan panel; world olusturucu;
+    sensor bozucu node.</description>
 
   <maintainer email="mehmet@example.com">Mehmet</maintainer>
   <license>MIT</license>
 
   <exec_depend>rclpy</exec_depend>
   <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>rosidl_runtime_py</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>tf2_py</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
   <exec_depend>gz_transport_vendor</exec_depend>
   <exec_depend>gz_msgs_vendor</exec_depend>
   <exec_depend>water_physics</exec_depend>

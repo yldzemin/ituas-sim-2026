@@ -1,5 +1,4 @@
 """Calisan simulasyonla gz-transport uzerinden konusma (ROS gerekmez)"""
-import math
 import threading
 import time
 
@@ -8,6 +7,7 @@ from gz.msgs10.param_pb2 import Param
 from gz.transport13 import Node
 
 from .catalog import CATALOG
+from .geometry import euler
 
 TOPICS = {'physics': '/ituas/physics', 'sensors': '/ituas/sensors'}
 DOUBLE, INT32, STRING, BOOLEAN, VECTOR = 1, 2, 3, 4, 5        # gz.msgs.Any turleri
@@ -64,9 +64,7 @@ class GazeboLink:
     def _on_odometry(self, msg):
         p, q, v = msg.pose.position, msg.pose.orientation, msg.twist.linear
         values = {'x': p.x, 'y': p.y, 'z': p.z, 'speed': v.x, 'side': v.y,
-                  'roll': math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x ** 2 + q.y ** 2)),
-                  'pitch': math.asin(max(-1.0, min(1.0, 2 * (q.w * q.y - q.z * q.x)))),
-                  'yaw': math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y ** 2 + q.z ** 2))}
+                  **dict(zip(('roll', 'pitch', 'yaw'), euler(q)))}
         with self.lock:
             self._pose = (values, time.monotonic())
 

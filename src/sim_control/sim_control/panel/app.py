@@ -2,23 +2,29 @@
 
 Ortami, suyu, akintiyi, ruzgari, surtunmeyi ve sensor kirliliklerini tikleyerek secer; simulasyonu baslatir.
 Simulasyon acikken fizik ve sensor ayarlari aninda, Ortam sekmesi yeniden baslatinca uygulanir.
+Sol menu: Sim (ayarlar), Scripts (kod calistirma), Topicler (canli ROS 2 verisi), 3B gorunum (RViz gibi).
 """
 import os
 import signal
 import sys
 import time
 
-from PyQt5.QtCore import QLocale, Qt, QTimer
+from PyQt5.QtCore import QLocale, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QPalette
 from PyQt5.QtWidgets import (QApplication, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                             QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
-                             QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+                             QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget,
+                             QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ..catalog import CATALOG
 from ..config import SimulationConfig, presets
 from ..gazebo import TOPICS, GazeboLink
 from ..launcher import LAST_CONFIG, SimulationProcess
+from ..ros_topics import TopicMonitor
+from . import memory
 from .live import LiveView
+from .scene import ScenePage
+from .scripts import ScriptsPage
+from .topics import TopicsPage
 from .widgets import GroupBox
 
 TICK = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tik.png')
@@ -28,12 +34,27 @@ QMainWindow, QScrollArea, QStackedWidget, #page { background: #171d24; }
 QGroupBox { background: #1d252e; border: 1px solid #2c3641; border-radius: 6px; margin-top: 12px; padding: 16px 12px 10px 12px; }
 QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 5px; color: #eef2f5; font-weight: 600; }
 QGroupBox::indicator, QCheckBox::indicator { width: 17px; height: 17px; border: 1px solid #55636f; border-radius: 4px; background: #11161b; }
-QGroupBox::indicator:checked, QCheckBox::indicator:checked { background: #f2b134; border-color: #f2b134; image: url(%s); }
+QTreeWidget::indicator { width: 13px; height: 13px; border: 1px solid #55636f; border-radius: 3px; background: #11161b; }
+QGroupBox::indicator:checked, QCheckBox::indicator:checked, QTreeWidget::indicator:checked { background: #f2b134; border-color: #f2b134; image: url(%s); }
 QCheckBox::indicator:checked:disabled { background: #6d5a34; border-color: #6d5a34; }
-QGroupBox::indicator:hover, QCheckBox::indicator:hover { border-color: #f2b134; }
-QListWidget { background: #11161b; border: none; outline: none; padding: 6px 0; }
-QListWidget::item { padding: 9px 12px; color: #b9c4ce; border: none; border-left: 3px solid #11161b; }
-QListWidget::item:selected { background: #26313c; color: #ffffff; border-left: 3px solid #f2b134; }
+QGroupBox::indicator:hover, QCheckBox::indicator:hover, QTreeWidget::indicator:hover { border-color: #f2b134; }
+QTreeWidget { background: #11161b; border: 1px solid #2c3641; border-radius: 6px; outline: none; }
+QTreeWidget::item { padding: 3px 4px; border: none; }
+QTreeWidget::item:selected, QTreeWidget::branch:selected { background: #26313c; color: #ffffff; }
+#menu { background: #11161b; border: none; border-radius: 0; padding: 6px 0; }
+#menu::item { padding: 8px 10px; color: #b9c4ce; border-left: 3px solid #11161b; }
+#menu::item:selected { background: #26313c; color: #ffffff; border-left: 3px solid #f2b134; }
+#console { background: #0d1115; border: 1px solid #2c3641; font-family: monospace; }
+#console:focus { border-color: #8d6f35; }
+#paneTitle { background: #1d252e; border: 1px solid #2c3641; }
+#paneTitle QToolButton { padding: 1px; }
+QMainWindow::separator { background: #171d24; width: 6px; height: 6px; }
+QMainWindow::separator:hover { background: #6d5a34; }
+QTabBar { qproperty-drawBase: 0; }
+QTabBar::tab { background: #1d252e; color: #9fabb6; border: 1px solid #2c3641; padding: 5px 12px; }
+QTabBar::tab:selected { background: #26313c; color: #ffffff; border-top: 2px solid #f2b134; }
+QHeaderView::section { background: #1d252e; color: #8593a1; border: none; padding: 4px 8px; }
+QSplitter::handle { background: #171d24; }
 QLineEdit, QDoubleSpinBox, QComboBox { background: #11161b; border: 1px solid #34404b; border-radius: 4px; padding: 3px 6px; min-height: 20px; }
 QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: #f2b134; }
 QDoubleSpinBox:disabled, QComboBox:disabled, QLabel:disabled { color: #5d6974; }
@@ -44,6 +65,7 @@ QSlider::sub-page:horizontal:disabled { background: #34404b; }
 QSlider::handle:horizontal:disabled { background: #55636f; }
 QPushButton { background: #2a3540; border: 1px solid #3b4753; border-radius: 4px; padding: 6px 14px; }
 QPushButton:hover { background: #33404c; }
+QPushButton:checked { background: #3a3018; border-color: #f2b134; }
 QPushButton:disabled { color: #66727d; background: #1f272f; }
 QPushButton#start { background: #f2b134; color: #1a1306; border: none; font-weight: 600; }
 QPushButton#start:hover { background: #ffc04a; }
@@ -54,6 +76,15 @@ QPushButton#stop:disabled { background: #3a2a27; }
 #heading { color: #eef2f5; font-weight: 600; margin-top: 6px; }
 #notice { background: #3a3018; color: #f6d58a; border-radius: 4px; padding: 7px 10px; }
 #side { background: #1a2129; border-left: 1px solid #2c3641; }
+QScrollBar { background: #11161b; border: none; }
+QScrollBar:vertical { width: 12px; }
+QScrollBar:horizontal { height: 12px; }
+QScrollBar::handle { background: #34404b; border-radius: 4px; margin: 2px; }
+QScrollBar::handle:vertical { min-height: 24px; }
+QScrollBar::handle:horizontal { min-width: 24px; }
+QScrollBar::handle:hover { background: #4a5864; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: none; }
 QToolTip { background: #0d1115; color: #e8edf1; border: 1px solid #3b4753; padding: 4px; }
 ''' % TICK.replace('\\', '/')
 
@@ -67,6 +98,7 @@ class SectionPage(QScrollArea):
 
     def __init__(self, section, on_change):
         super().__init__()
+        self.section = section
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.NoFrame)
         page = QWidget()
@@ -94,10 +126,70 @@ class SectionPage(QScrollArea):
         return any(shown)
 
 
-class Panel(QMainWindow):
-    def __init__(self, config, link=None):
+class Menu(QTreeWidget):
+    """Sol menu. Alt sayfasi olan baslik tiklaninca acilip kapanir. turned: gecilen sayfa"""
+    turned = pyqtSignal(QWidget)
+
+    def __init__(self):
         super().__init__()
-        self.config, self.link = config, link or GazeboLink()
+        self.setObjectName('menu')
+        self.setHeaderHidden(True)
+        self.setIndentation(0)
+        self.setRootIsDecorated(False)
+        self.setExpandsOnDoubleClick(False)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.rows = {}                        # sayfa -> satir
+        self.currentItemChanged.connect(lambda row, _: row and self._turn(row))
+        self.itemClicked.connect(self._clicked)
+        self.itemExpanded.connect(self._mark)
+        self.itemCollapsed.connect(self._mark)
+
+    def add_head(self, title):
+        """Altina sayfa eklenecek baslik"""
+        head = QTreeWidgetItem(self, [title])
+        head.setData(0, Qt.UserRole + 1, title)
+        head.setFlags(Qt.ItemIsEnabled)
+        return head
+
+    def add(self, title, page, head=None):
+        row = self.rows[page] = QTreeWidgetItem(head or self, ['      ' + title if head else title])
+        row.setData(0, Qt.UserRole, page)
+
+    def _clicked(self, row):
+        if row.childCount():
+            row.setExpanded(not row.isExpanded())
+
+    def _turn(self, row):
+        page = row.data(0, Qt.UserRole)
+        if page is not None:
+            self.turned.emit(page)
+        for i in range(self.topLevelItemCount()):
+            self._mark(self.topLevelItem(i))
+
+    def _mark(self, head):
+        """Baslik kapaliyken acik sayfanin onun altinda oldugu belli olsun"""
+        title = head.data(0, Qt.UserRole + 1)
+        if title:
+            here = self.currentItem() is not None and self.currentItem().parent() is head
+            head.setText(0, f'{"▾" if head.isExpanded() else "▸"}  {title}')
+            head.setForeground(0, QColor('#f2b134' if here and not head.isExpanded() else '#eef2f5'))
+
+    def go(self, page):
+        row = self.rows[page]
+        if row.parent() is not None:
+            row.parent().setExpanded(True)
+        self.setCurrentItem(row)
+
+    def show_only(self, pages, shown):
+        """pages icinden yalnizca shown'dakileri gosterir"""
+        for page in pages:
+            self.rows[page].setHidden(page not in shown)
+
+
+class Panel(QMainWindow):
+    def __init__(self, config, link=None, monitor=None):
+        super().__init__()
+        self.config, self.link, self.monitor = config, link or GazeboLink(), monitor or TopicMonitor()
         self.simulation = SimulationProcess()
         self.pending = {}                     # gonderilmeyi bekleyen degisiklikler
         self.seen = {t: {} for t in TOPICS}   # simulasyondan en son okunan ayarlar
@@ -148,25 +240,30 @@ class Panel(QMainWindow):
         self.notice = QLabel(wordWrap=True)
         self.notice.setObjectName('notice')
 
-        self.menu, self.stack, self.boxes = QListWidget(), QStackedWidget(), {}
+        self.menu, self.stack, self.boxes = Menu(), QStackedWidget(), {}
         self.menu.setFixedWidth(200)
+        self.menu.turned.connect(self._turn_page)
         self.pages = [SectionPage(s, self._changed) for s in CATALOG.sections]
-        for section, page in zip(CATALOG.sections, self.pages):
-            self.menu.addItem(QListWidgetItem(section.title))
-            self.stack.addWidget(page)
+        sim = self.menu.add_head('Sim')
+        for page in self.pages:
+            self._add_page(page.section.title, page, sim)
             for box in page.boxes:
                 self.boxes.update({key: box for key in box.keys()})
-        self.menu.currentRowChanged.connect(self._turn_page)
-        self.menu.setCurrentRow(0)
+        state = memory.load()
+        self.scripts = memory.restored(ScriptsPage, state.get('scripts'))
+        self._add_page('Scripts', self.scripts)
+        self.topics = memory.restored(lambda saved: TopicsPage(self.monitor, saved), state.get('topics'))
+        self._add_page('Topicler', self.topics)
+        self.scene = memory.restored(lambda saved: ScenePage(self.monitor, saved), state.get('scene'))
+        self._add_page('3B görünüm', self.scene)
 
-        side = QFrame()
-        side.setObjectName('side')
-        side.setFixedWidth(400)
+        self.side = QFrame()
+        self.side.setObjectName('side')
+        self.side.setFixedWidth(400)
         self.live = LiveView()
-        inner = QVBoxLayout(side)
+        inner = QVBoxLayout(self.side)
         inner.setContentsMargins(14, 10, 14, 10)
         inner.addWidget(self.live)
-
         middle = QVBoxLayout()
         wrapper = QHBoxLayout()
         wrapper.setContentsMargins(18, 0, 18, 0)
@@ -177,7 +274,7 @@ class Panel(QMainWindow):
         body.setSpacing(0)
         body.addWidget(self.menu)
         body.addLayout(middle, 1)
-        body.addWidget(side)
+        body.addWidget(self.side)
         root = QWidget()
         column = QVBoxLayout(root)
         column.setContentsMargins(0, 0, 0, 0)
@@ -185,18 +282,23 @@ class Panel(QMainWindow):
         column.addLayout(top)
         column.addLayout(body, 1)
         self.setCentralWidget(root)
+        self.menu.go(self.pages[0])
 
-    def _turn_page(self, row):
-        self.stack.setCurrentIndex(row)
+    def _add_page(self, title, page, head=None):
+        self.stack.addWidget(page)
+        self.menu.add(title, page, head)
+
+    def _turn_page(self, page):
+        self.stack.setCurrentWidget(page)
+        self.side.setVisible(page in self.pages)               # digerlerinin genis alana ihtiyaci var
         self._update_notice()
 
     def _filter(self, text):
         words = text.casefold().split()
-        shown = [page.filter(words) for page in self.pages]
-        for i, show in enumerate(shown):
-            self.menu.item(i).setHidden(not show)
-        if any(shown) and not shown[self.menu.currentRow()]:
-            self.menu.setCurrentRow(shown.index(True))
+        shown = [page for page in self.pages if page.filter(words)]
+        self.menu.show_only(self.pages, shown)
+        if words and shown and self.stack.currentWidget() not in shown:
+            self.menu.go(shown[0])
 
     # ------------------------------------------------------------ ayarlar
     def show_config(self):
@@ -294,8 +396,9 @@ class Panel(QMainWindow):
         lines, world = [], self.running_world or self.config.of('world')
         if self.running_world is not None and self.running_world != self.config.of('world'):
             lines.append('Ortam ayarları değişti: Durdur ve Başlat ile geçerli olur.')
-        section = CATALOG.sections[max(0, self.menu.currentRow())]
-        if section.target == 'sensors':
+        page = self.stack.currentWidget()
+        section = page.section if page in self.pages else None
+        if section and section.target == 'sensors':
             kinds = {g.switch.split('.')[0] for g in section.groups} & set(MOUNTED)
             missing = [MOUNTED[k][1] for k in sorted(kinds) if not world[MOUNTED[k][0]]]
             if not world['world.sensor_effects']:
@@ -325,24 +428,40 @@ class Panel(QMainWindow):
         dialog.show()
 
     def closeEvent(self, event):
-        if self.simulation.running and not self.simulation.stopping:
-            box = QMessageBox(QMessageBox.Question, 'Panel kapanıyor', 'Simülasyon da kapatılsın mı?', parent=self)
-            stop = box.addButton('Simülasyonu kapat', QMessageBox.AcceptRole)
-            keep = box.addButton('Açık kalsın', QMessageBox.DestructiveRole)
+        simulation, scripts = self.simulation.running and not self.simulation.stopping, self.scripts.running()
+        if simulation or scripts:
+            lines = [f'Çalışan scriptler durdurulacak: {", ".join(scripts)}'] if scripts else []
+            lines += ['Simülasyon da kapatılsın mı?'] if simulation else []
+            box = QMessageBox(QMessageBox.Question, 'Panel kapanıyor', '\n'.join(lines), parent=self)
+            stop = box.addButton('Simülasyonu kapat' if simulation else 'Kapat', QMessageBox.AcceptRole)
+            keep = box.addButton('Açık kalsın', QMessageBox.DestructiveRole) if simulation else None
             box.addButton('Vazgeç', QMessageBox.RejectRole)
             box.exec_()
-            if box.clickedButton() is stop:
-                self.simulation.stop()
-                self.simulation.wait()
-            elif box.clickedButton() is not keep:
+            answer = box.clickedButton()
+            if answer is None or answer not in (stop, keep):
                 event.ignore()
                 return
+            if answer is stop:
+                self.simulation.stop()
+                self.simulation.wait()
+        self._leave()
         event.accept()
+
+    def _leave(self):
+        """Scriptleri durdurur, duzeni yazar, dinlemeyi birakir"""
+        self.scripts.stop_all()
+        try:
+            memory.save({'scripts': self.scripts.saved(), 'topics': self.topics.saved(), 'scene': self.scene.saved()})
+        except OSError as e:
+            print(f'Panel düzeni kaydedilemedi: {e}', file=sys.stderr)
+        self.scene.leave()
+        self.monitor.close()
 
     def interrupt(self):
         """Terminalde Ctrl+C: sormadan, baslattigi simulasyonla birlikte kapanir"""
         self.simulation.stop()
         self.simulation.wait()
+        self._leave()
         QApplication.quit()
 
 
@@ -367,7 +486,8 @@ def main():
     except ValueError:
         config = SimulationConfig()
     panel = Panel(config)
-    signal.signal(signal.SIGINT, lambda *_: panel.interrupt())
+    # Sinyal, panel bir kilidi tutarken de gelebilir; kapanis o is bitince, olay dongusunden baslar
+    signal.signal(signal.SIGINT, lambda *_: QTimer.singleShot(0, panel.interrupt))
     panel.show()
     sys.exit(app.exec_())
 
