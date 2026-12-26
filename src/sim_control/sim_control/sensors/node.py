@@ -24,13 +24,12 @@ from sensor_msgs.msg import CameraInfo, Image, Imu, JointState, LaserScan, NavSa
 
 from ..catalog import CATALOG
 from ..gazebo import TOPICS, pack, unpack
+from ..geometry import EARTH, euler
 from .camera import DepthSample, ImageSample
 from .effect import World
 from .lidar import LidarSample
 from .navigation import GpsSample, ImuSample, OdomSample
 from .registry import EFFECTS
-
-EARTH = 6378137.0
 
 
 def quaternion_multiply(a, b):
@@ -38,13 +37,6 @@ def quaternion_multiply(a, b):
     bx, by, bz, bw = b
     return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
             aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
-
-
-def euler(q):
-    """(yalpa, yunuslama, sapma)"""
-    return (math.atan2(2 * (q.w * q.x + q.y * q.z), 1 - 2 * (q.x ** 2 + q.y ** 2)),
-            math.asin(max(-1.0, min(1.0, 2 * (q.w * q.y - q.z * q.x)))),
-            math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y ** 2 + q.z ** 2)))
 
 
 def turn(q, roll, pitch, yaw):

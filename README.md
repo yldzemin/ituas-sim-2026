@@ -59,6 +59,15 @@ ros2 run sim_control panel
 
 Ortamı, dalgayı, akıntıyı, rüzgârı, sürtünmeyi ve sensör kirliliklerini tikleyip **Başlat**'a basın. Fizik ve sensör ayarları simülasyon çalışırken anında uygulanır. Ortam sekmesindekiler (gölet, parkur, tekne, takılı sensörler) simülasyon yeniden başlatılınca geçerli olur.
 
+| Sol menü | Ne işe yarar |
+|---|---|
+| **Sim** | Simülasyon ayarları. Başlığa tıklayınca açılıp kapanır |
+| **Scripts** | `basic_scripts` klasöründeki `.py`, `.cpp` ve `.sh` dosyalarını çalıştırır, durdurur, çıktısını gösterir |
+| **Topicler** | İstediğiniz kadar ROS 2 topicini yan yana canlı izletir: kamera, lidar, grafikler, bütün alanlar |
+| **3B görünüm** | RViz gibi: tekne, lidar, kamera, TF, gidilen yol ve kendi yayınladığınız işaretler tek sahnede |
+
+Ayrıntıları [`sim_control`](src/sim_control/README.md#panel) sayfasında.
+
 Panelsiz başlatmak için:
 
 ```bash
@@ -123,7 +132,7 @@ Eski adlar da (`wave_gain`, `wave_period`, `current_x`, `current_y`) çalışır
 
 ### 5. Tekneyi hareket ettirme
 
-Simülasyon açıkken yeni bir terminalde klavyeyle kontrol:
+Simülasyon açıkken klavyeyle kontrol: panelde **Scripts → wasd.cpp → Çalıştır**, sonra çıktı penceresine tıklayıp tuşlara basın. Ya da yeni bir terminalde:
 
 ```bash
 source install/setup.bash

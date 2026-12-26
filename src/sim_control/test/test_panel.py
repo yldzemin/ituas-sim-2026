@@ -1,4 +1,5 @@
-"""Panel (ekransiz, Gazebo olmadan)"""
+"""Panel penceresi: menu, ayarlar, duzenin saklanmasi ve kapanis (ekransiz, Gazebo olmadan)"""
+import json
 import os
 import signal
 import subprocess
@@ -7,23 +8,22 @@ import time
 
 import pytest
 
-os.environ['QT_QPA_PLATFORM'] = 'offscreen'
-os.environ['GZ_PARTITION'] = f'ituas_test_{os.getpid()}'      # acik bir simulasyona karismasin
-QtWidgets = pytest.importorskip('PyQt5.QtWidgets')
+pytest.importorskip('PyQt5.QtWidgets')
 app = pytest.importorskip('sim_control.panel.app')
 
-from conftest import SOURCES                                   # noqa: E402
-from sim_control.catalog import CATALOG                        # noqa: E402
-from sim_control.config import SimulationConfig                # noqa: E402
+from conftest import SOURCES                                                                   # noqa: E402
+from sim_control.catalog import CATALOG                                                        # noqa: E402
+from sim_control.config import SimulationConfig                                                # noqa: E402
+from sim_control.panel import memory                                                           # noqa: E402
 
 PACKAGE = os.path.join(SOURCES, 'sim_control')
 
 
 @pytest.fixture(scope='module')
-def panel():
-    qt = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+def panel(qt):
     panel = app.Panel(SimulationConfig())
     yield panel
+    panel._leave()
     panel.deleteLater()
     qt.processEvents()
 
@@ -43,13 +43,81 @@ def test_ticks_and_numbers_reach_the_config(panel):
     assert not panel.boxes['force.lift'].isChecked() and not panel.boxes['camera.drops.enabled'].isChecked()
 
 
-def test_ctrl_c_closes_cleanly(tmp_path):
-    env = dict(os.environ, HOME=str(tmp_path), PYTHONPATH=PACKAGE + os.pathsep + os.environ.get('PYTHONPATH', ''))
-    code = 'import sys; from sim_control.panel import app; print("hazir", flush=True); app.main()'
+def test_sim_menu_folds_and_pages_open(panel):
+    menu, sim = panel.menu, panel.menu.topLevelItem(0)
+    assert [menu.topLevelItem(i).text(0) for i in range(menu.topLevelItemCount())] == [
+        '▾  Sim', 'Scripts', 'Topicler', '3B görünüm']
+    assert sim.childCount() == len(CATALOG.sections)
+    menu.itemClicked.emit(sim, 0)
+    assert not sim.isExpanded() and sim.text(0) == '▸  Sim' and panel.stack.currentWidget() in panel.pages
+    for page in (panel.scripts, panel.topics, panel.scene):
+        menu.go(page)
+        assert panel.stack.currentWidget() is page and panel.side.isHidden()
+    panel.search.setText('sağanak')           # ayar aramasi ayarlara goturur, menuyu acar
+    assert panel.stack.currentWidget().section.title == 'Rüzgâr' and sim.isExpanded() and not panel.side.isHidden()
+    panel.search.clear()
+
+
+@pytest.mark.parametrize('text', ('', '{', '[]', '{"topics": {"panes": 5}, "scene": {"eye": ["x"]}, "scripts": "x"}'))
+def test_damaged_layout_file_does_not_stop_the_panel(qt, no_errors, text):
+    os.makedirs(memory.FOLDER, exist_ok=True)
+    with open(memory.PATH, 'w') as f:
+        f.write(text)
+    panel = app.Panel(SimulationConfig())
+    assert panel.topics.panes and panel.scene.on
+    panel.close()
+    with open(memory.PATH) as f:
+        assert set(json.load(f)) == {'scripts', 'topics', 'scene'}
+
+
+@pytest.fixture
+def env(tmp_path):
+    return dict(os.environ, HOME=str(tmp_path), PYTHONPATH=PACKAGE + os.pathsep + os.environ.get('PYTHONPATH', ''))
+
+
+def test_ctrl_c_waits_for_the_lock_the_panel_holds(env):
+    """Sinyal, arayuz topic kilidini tutarken gelir; ikinci bir Ctrl+C de kapanisi bozmamali"""
+    code = '''
+import os, signal, time
+from PyQt5.QtCore import QTimer
+from sim_control.panel import app
+show = app.Panel.show
+def start(p):
+    show(p)
+    p.menu.go(p.scene)
+    def busy():
+        with p.monitor.lock:
+            time.sleep(1.0)                   # dinleyen is parcacigi da kilide takilsin
+            for _ in range(2):
+                os.kill(os.getpid(), signal.SIGINT)
+                sum(range(1000))
+    QTimer.singleShot(1000, busy)
+app.Panel.show = start
+app.main()'''
+    done = subprocess.run([sys.executable, '-B', '-c', code], env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, timeout=30)
+    assert done.returncode == 0 and 'Error' not in done.stdout, done.stdout
+
+
+def test_ctrl_c_closes_cleanly(env):
+    # 3B gorunum acik, bir komut calisirken: ROS'u dinleyen is parcacigi, ekran karti ve komut da kapanmali
+    code = '''
+from sim_control.panel import app
+show = app.Panel.show
+def start(p):
+    show(p)
+    p.menu.go(p.scene)
+    p.scripts.line.setText('sleep 61.5')
+    p.scripts._run_line()
+app.Panel.show = start
+print("hazir", flush=True)
+app.main()'''
     p = subprocess.Popen([sys.executable, '-B', '-c', code], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True)
     assert p.stdout.readline().strip() == 'hazir'
-    time.sleep(2.0)
+    time.sleep(3.0)
+    assert subprocess.run(['pgrep', '-f', 'sleep 61.5'], capture_output=True).stdout
     p.send_signal(signal.SIGINT)
-    out, _ = p.communicate(timeout=15)
-    assert p.returncode == 0, out
+    out, _ = p.communicate(timeout=20)
+    assert p.returncode == 0 and 'Error' not in out, out
+    assert not subprocess.run(['pgrep', '-xf', 'sleep 61.5'], capture_output=True).stdout
