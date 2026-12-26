@@ -171,6 +171,7 @@ class TopicLayer(Layer):
     """Tek topicten beslenen katman; show() mesaji dunyaya yerlestirir"""
     PATIENCE = 0.5                            # s, mesajin anina ait donusum bu kadar beklenir
     HEAVY = False                             # buyuk mesaj: sayfa ekranda degilken dinlenmez
+    WHOLE = False                             # mesajlar birbirinin ustune eklenir, buyukler de atlanamaz
     ODD_CLOCK = 'zaman damgası TF ile uyuşmuyor (use_sim_time açık mı?)'
 
     def __init__(self, world, name, settings=None):
@@ -186,7 +187,7 @@ class TopicLayer(Layer):
     def listen(self, on):
         """Sayfa ekranda degilken buyuk mesajlar bosuna cozulmesin"""
         if on and self.reader is None:
-            self.reader = self.world.monitor.reader(self.name)
+            self.reader = self.world.monitor.reader(self.name, self.WHOLE)
         elif not on and self.reader is not None:
             self.reader.close()
             self.reader = None
@@ -568,7 +569,7 @@ class ImageLayer(TopicLayer):
 
 class MarkerLayer(TopicLayer):
     """visualization_msgs/Marker ve MarkerArray"""
-    TITLE, GROUP = 'İşaretler', MARKS
+    TITLE, GROUP, WHOLE = 'İşaretler', MARKS, True
     (ARROW, CUBE, SPHERE, CYLINDER, LINE_STRIP, LINE_LIST, CUBE_LIST, SPHERE_LIST, DOTS, TEXT, MESH,
      TRIANGLE_LIST) = range(12)
     SOLIDS = {CUBE: meshes.BOX, SPHERE: meshes.SPHERE, CYLINDER: meshes.CYLINDER}

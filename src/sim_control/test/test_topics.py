@@ -16,13 +16,16 @@ from nav_msgs.msg import Odometry                                               
 from PyQt5.QtCore import QPointF, Qt                                                           # noqa: E402
 from rclpy.executors import SingleThreadedExecutor                                             # noqa: E402
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy                          # noqa: E402
+from rclpy.serialization import serialize_message                                              # noqa: E402
 from sensor_msgs.msg import Image, Imu, JointState, LaserScan, NavSatFix                       # noqa: E402
 from sim_control import ros_topics                                                             # noqa: E402
 from sim_control.fields import read                                                            # noqa: E402
-from sim_control.panel import topics, views                                                    # noqa: E402
+from sim_control.panel import layers, topics, views                                            # noqa: E402
+from sim_control.panel.gl import Eye                                                           # noqa: E402
 from sim_control.ros_topics import TopicMonitor                                                # noqa: E402
-from std_msgs.msg import Float64, String                                                       # noqa: E402
+from std_msgs.msg import Float64, Header, String                                               # noqa: E402
 from tf2_msgs.msg import TFMessage                                                             # noqa: E402
+from visualization_msgs.msg import Marker, MarkerArray                                         # noqa: E402
 
 # ---------------------------------------------------------------- dinleme
 @pytest.fixture
@@ -160,6 +163,34 @@ def test_every_static_frame_reaches_a_late_reader(robot):
         late = frames(monitor.reader('/tf_static'))
         assert len(late) == 25 and late['parca0'] == 39.0
         assert len(monitor._topics['/tf_static'].kept) == 25   # yinelenen yer kaplamaz
+    finally:
+        monitor.close()
+
+
+def test_large_marker_arrays_do_not_push_out_what_came_before(qt, robot):
+    """Her isaret mesaji oncekinin ustune eklenir: ekran guncellenmeden art arda gelenlerin hepsi islenmeli"""
+    def cubes(space, count):
+        header = Header(frame_id='odom')
+        return MarkerArray(markers=[Marker(header=header, ns=space, id=i, type=Marker.CUBE) for i in range(count)])
+
+    monitor = ros_topics.TopicMonitor()
+    world = layers.World(monitor, Eye())
+    world.fixed = world.root = 'odom'
+    publisher = robot.create_publisher(MarkerArray, '/marks', 10)
+    size = len(serialize_message(cubes('b', 1100)))
+    assert size > ros_topics.LARGE
+    try:
+        layer = layers.MarkerLayer(world, '/marks')
+        assert until(lambda: publisher.get_subscription_count() == 1)
+        publisher.publish(cubes('eski', 1))
+        assert until(lambda: layer.update() or layer.markers)
+        publisher.publish(MarkerArray(markers=[Marker(action=Marker.DELETEALL)]))
+        publisher.publish(cubes('a', 1000))
+        publisher.publish(cubes('b', 1100))
+        assert until(lambda: monitor._topics['/marks'].arrivals[-1][1] == size)
+        layer.update()
+        assert set(layer.markers) == {('a', i) for i in range(1000)} | {('b', i) for i in range(1100)}
+        layer.close()
     finally:
         monitor.close()
 
