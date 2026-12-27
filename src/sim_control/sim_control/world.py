@@ -26,7 +26,7 @@ class Boat:
 
 
 BOATS = {
-    'ship': Boat(0.30),
+    'ship': Boat(0.20),
     # 2025 reposundaki models/boat. Oradaki atalet (izz 1.5 kg m2) govde boyuna uymadigi icin olceklenerek bulunur
     'boat_2025': Boat(0.52, scale=2.0, mass=99.2, propeller=0.11, thrust=100.0),
 }
@@ -230,6 +230,22 @@ class RobotBuilder:
         for name, value in base.find('inertia').attrib.items():
             base.find('inertia').set(name, f"{float(value) * mass / masses['base_link'] * scale ** 2:g}")
         base.find('mass').set('value', f'{mass:g}')
+
+    def sensors(self):
+        """Sensor dugumunun tekneden bilmesi gerekenler (ROS parametreleri)"""
+        def mount(joint):
+            return [float(v) for v in self.root.find(f"joint[@name='{joint}']/origin").get('xyz').split()]
+        found = {'mount.lidar': mount('lidar_joint'), 'mount.camera': mount('camera_joint')}
+        motor = {e.tag: e.text for e in next(self.root.iter('thruster'))}
+        # T = kt rho n^2 D^4
+        turns = math.sqrt(float(motor['max_forward']) / (1000 * float(motor['thrust_coefficient']) * float(motor['diameter']) ** 4))
+        found['full_speed'] = 2 * math.pi * turns
+        lidar = next((s.find('lidar') for s in self.root.iter('sensor') if s.get('type') == 'gpu_lidar'), None)
+        if lidar is not None:
+            found['lidar_field'] = [float(lidar.find(p).text) for p in (
+                'range/min', 'range/max', 'scan/horizontal/min_angle', 'scan/horizontal/max_angle',
+                'scan/vertical/min_angle', 'scan/vertical/max_angle')]
+        return found
 
     def text(self):
         return '<?xml version="1.0"?>\n' + ET.tostring(self.root, encoding='unicode')

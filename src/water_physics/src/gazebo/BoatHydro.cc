@@ -56,6 +56,8 @@ class BoatHydro : public gz::sim::System, public gz::sim::ISystemConfigure,
     std::string joint;
     gz::sim::Entity entity{gz::sim::kNullEntity};
     std::atomic<double> command{0.0};
+    std::atomic<bool> fresh{false};       // son adimdan beri komut geldi
+    double heard{0.0};                    // s, son komutun geldigi simulasyon ani
   };
 
   public: void Configure(const gz::sim::Entity &_entity, const std::shared_ptr<const sdf::Element> &_sdf,
@@ -101,7 +103,13 @@ class BoatHydro : public gz::sim::System, public gz::sim::ISystemConfigure,
     s.velocity = convert(this->link.WorldLinearVelocity(_ecm).value_or(gz::math::Vector3d::Zero));
     s.angular = convert(this->link.WorldAngularVelocity(_ecm).value_or(gz::math::Vector3d::Zero));
     for (std::size_t i = 0; i < this->channels.size(); ++i)
-      this->boat->thrusters[i].command(this->channels[i]->command);
+    {
+      Channel &c = *this->channels[i];
+      if (c.fresh.exchange(false) || t < c.heard)
+        c.heard = t;
+      const double limit = this->env->settings().motor.timeout;     // kontrol yazilimi cokerse tekne kacmasin
+      this->boat->thrusters[i].command(limit > 0.0 && t - c.heard > limit ? 0.0 : c.command.load());
+    }
     this->boat->step(s, *this->env, dt);
     this->link.AddWorldWrench(_ecm, convert(this->boat->force()), convert(this->boat->torque()));
 
@@ -222,8 +230,10 @@ class BoatHydro : public gz::sim::System, public gz::sim::ISystemConfigure,
       "/model/" + this->name + "/joint/" + c.joint + "/cmd_thrust");
     Channel *raw = channel.get();
     this->node.Subscribe<gz::msgs::Double>(topic, [raw](const gz::msgs::Double &_msg) {
-      if (std::isfinite(_msg.data()))
-        raw->command = _msg.data();
+      if (!std::isfinite(_msg.data()))
+        return;
+      raw->command = _msg.data();
+      raw->fresh = true;
     });
     this->channels.push_back(std::move(channel));
     return Thruster(c);

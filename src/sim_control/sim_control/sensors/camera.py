@@ -8,19 +8,17 @@ from ..parameters import Parameter as P
 from .effect import Effect, Episode, Sample, Wander, link
 from .weather import WeatherEffect
 
-MOUNT = np.array([0.5, 0.0, 0.4])             # m, kameranin base_link'e gore yeri
-
 
 @dataclass
 class ImageSample(Sample):
     image: np.ndarray = field(default_factory=lambda: np.zeros((1, 1, 3), np.uint8))     # RGB
-    focal: float = 380.0                      # piksel
+    focal: float = 465.6                      # piksel
 
 
 @dataclass
 class DepthSample(Sample):
     depth: np.ndarray = field(default_factory=lambda: np.zeros((1, 1), np.float32))      # m, gecersiz: nan
-    focal: float = 380.0
+    focal: float = 465.6
 
 
 def rays(shape, focal, scale=1):
@@ -35,13 +33,13 @@ def distance_map(shape, focal, world, far=2000.0, scale=4):
     right, below = rays(shape, focal, scale)
     down = world.down(1.0, -right, -below)
     length = np.sqrt(1.0 + right ** 2 + below ** 2)
-    height = world.height + MOUNT[2]
+    height = world.above(world.camera)
     dist = np.where(down > 1e-4, height * length / np.maximum(down, 1e-4), far)
     if world.scan is not None and world.scan.ranges.size > 1:
         s = world.scan
         angle = np.arctan(-right[0])
         index = np.rint((angle - s.angles[0]) / (s.angles[1] - s.angles[0])).astype(int) % s.angles.size
-        r = np.maximum(s.ranges[index] - MOUNT[0], 0.1)
+        r = np.maximum(s.ranges[index] - (world.camera[0] - world.lidar[0]), 0.1)
         dist = np.minimum(dist, np.where(np.isfinite(r), r, far)[None, :])
     return cv2.resize(np.minimum(dist, far).astype(np.float32), (shape[1], shape[0]))
 
@@ -254,7 +252,7 @@ class DepthHoles(Effect):
         limit = np.full((h, w), np.percentile(blobs[::8, ::8], self['area']), np.float32)
         right, below = rays((h, w), sample.focal)
         down = world.down(1.0, -right, -below)
-        surface = (world.height + MOUNT[2]) / np.maximum(down, 1e-4)
+        surface = world.above(world.camera) / np.maximum(down, 1e-4)
         with np.errstate(invalid='ignore'):
             water = (down > 1e-4) & (np.abs(sample.depth - surface) < 0.08 * surface + 0.05)
         limit[water] = np.percentile(blobs[::8, ::8], self['water'])

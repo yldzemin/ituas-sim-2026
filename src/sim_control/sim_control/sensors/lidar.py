@@ -10,17 +10,24 @@ from .weather import LidarWeather
 
 @dataclass
 class LidarSample(Sample):
+    """Isinlar tek boyutludur; katmanlar alttan uste arka arkaya gelir"""
     ranges: np.ndarray = field(default_factory=lambda: np.zeros(0))      # m, donus yoksa inf
     angles: np.ndarray = field(default_factory=lambda: np.zeros(0))      # rad, 0 = ileri, + = sol
-    low: float = 0.1
-    high: float = 20.0
-    mount: float = 0.31                       # m, base_link'ten yukseklik
+    rise: np.ndarray = field(default_factory=lambda: np.zeros(1))        # rad, isinin yataydan yukari acisi
+    low: float = 0.4
+    high: float = 100.0
 
     def clean(self):
         """Menzil disi ve gecersiz degerleri 'donus yok' yapar"""
         with np.errstate(invalid='ignore'):
             ok = (self.ranges >= self.low) & (self.ranges <= self.high)
         self.ranges = np.where(ok, self.ranges, np.inf)
+
+    def nearest(self, rings):
+        """Her yondeki en yakin donus: butun katmanlar tek katmanda"""
+        n = self.ranges.size // rings
+        return LidarSample(ranges=self.ranges.reshape(rings, n).min(axis=0), angles=self.angles[:n],
+                           low=self.low, high=self.high)
 
 
 class WaterHits(Effect):
@@ -34,10 +41,11 @@ class WaterHits(Effect):
     )
 
     def apply(self, sample, world):
-        a = sample.angles
-        down = world.down(np.cos(a), np.sin(a), 0.0) + np.radians(self['ripple']) * self.rng.normal(size=a.shape)
+        a, flat = sample.angles, np.cos(sample.rise)
+        down = world.down(flat * np.cos(a), flat * np.sin(a), np.sin(sample.rise)) \
+            + np.radians(self['ripple']) * self.rng.normal(size=a.shape)
         with np.errstate(divide='ignore'):
-            hit = np.where(down > 1e-4, (world.height + sample.mount) / down, np.inf)
+            hit = np.where(down > 1e-4, world.above(world.lidar) / down, np.inf)
         back = self.rng.random(a.shape) < 0.01 * self['chance'] * np.exp(-hit / self['reach'])
         sample.ranges = np.where(hit < sample.ranges, np.where(back, hit, np.inf), sample.ranges)
 

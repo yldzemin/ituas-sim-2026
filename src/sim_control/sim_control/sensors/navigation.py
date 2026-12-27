@@ -16,6 +16,10 @@ class ImuSample(Sample):
     gyro: np.ndarray = field(default_factory=zeros)          # rad/s
     accel: np.ndarray = field(default_factory=zeros)         # m/s^2
     turn: np.ndarray = field(default_factory=zeros)          # rad, yonelime eklenecek hata (yalpa, yunuslama, sapma)
+    # Mesajin kovaryansi: acik bozucularin etkin degerlerinin karesi. Bozucu yoksa sifir
+    gyro_variance: np.ndarray = field(default_factory=zeros)
+    accel_variance: np.ndarray = field(default_factory=zeros)
+    turn_variance: np.ndarray = field(default_factory=zeros)
 
 
 @dataclass
@@ -30,6 +34,9 @@ class OdomSample(Sample):
     offset: np.ndarray = field(default_factory=zeros)        # m
     heading: float = 0.0                                     # rad
     velocity: np.ndarray = field(default_factory=zeros)      # m/s
+    variance: float = 0.0                                    # m^2, her eksende
+    heading_variance: float = 0.0                            # rad^2
+    velocity_variance: float = 0.0                           # (m/s)^2
 
 
 class InertialNoise(Effect):
@@ -45,6 +52,9 @@ class InertialNoise(Effect):
         sample.gyro = sample.gyro + np.radians(self['gyro']) * self.rng.normal(size=3)
         sample.accel = sample.accel + self['accel'] * self.rng.normal(size=3)
         sample.turn = sample.turn + np.radians(self['attitude']) * self.rng.normal(size=3) * [1, 1, 0]
+        sample.gyro_variance = sample.gyro_variance + np.radians(self['gyro']) ** 2
+        sample.accel_variance = sample.accel_variance + self['accel'] ** 2
+        sample.turn_variance = sample.turn_variance + np.radians(self['attitude']) ** 2 * np.array([1, 1, 0])
 
 
 class InertialBias(Effect):
@@ -64,6 +74,8 @@ class InertialBias(Effect):
     def apply(self, sample, world):
         sample.gyro = sample.gyro + self.gyro.step(sample.dt, np.radians(self['gyro']), self['time'])
         sample.accel = sample.accel + self.accel.step(sample.dt, self['accel'], self['time'])
+        sample.gyro_variance = sample.gyro_variance + np.radians(self['gyro']) ** 2
+        sample.accel_variance = sample.accel_variance + self['accel'] ** 2
 
 
 class Compass(Effect):
@@ -75,16 +87,16 @@ class Compass(Effect):
         P('wander', 'Yavaş gezinme', 2.0, 0, 45, 0.5, '°'),
         P('motor', 'Motor akımının etkisi', 6.0, 0, 90, 0.5, '°', 'Tam gazda; motor kabloları pusulayı saptırır'),
     )
-    FULL_SPEED = 720.0                        # rad/s, 30 N itkide pervane hizi
-
     def __init__(self, values, rng):
         super().__init__(values, rng)
         self.drift = Wander(rng, 1)
 
     def apply(self, sample, world):
-        load = min(1.0, (world.propeller / self.FULL_SPEED) ** 2)          # akim itkiyle, itki hizin karesiyle artar
+        load = min(1.0, (world.propeller / world.full_speed) ** 2)         # akim itkiyle, itki hizin karesiyle artar
         error = self['offset'] + self.drift.step(sample.dt, self['wander'], 60.0)[0] + self['motor'] * load
         sample.turn = sample.turn + [0.0, 0.0, np.radians(error)]
+        size = np.radians([self['offset'], self['wander'], self['motor'] * load])
+        sample.turn_variance = sample.turn_variance + [0.0, 0.0, (size ** 2).sum()]
 
 
 class Vibration(Effect):
@@ -103,10 +115,12 @@ class Vibration(Effect):
     def apply(self, sample, world):
         # Sensor motor frekansindan yavas ornekledigi icin gercekte oldugu gibi duzensiz gorunur
         self.phase = (self.phase + world.propeller * sample.dt * np.array([1, 1.003, 0.997, 1, 1.002, 2])) % (2 * np.pi)
-        size = min(1.0, (world.propeller / Compass.FULL_SPEED) ** 2)
+        size = min(1.0, (world.propeller / world.full_speed) ** 2)
         wave = size * np.sin(self.phase)
         sample.accel = sample.accel + self['accel'] * wave[:3] * [0.6, 1.0, 1.0]
         sample.gyro = sample.gyro + np.radians(self['gyro']) * wave[3:]
+        sample.accel_variance = sample.accel_variance + 0.5 * (self['accel'] * size * np.array([0.6, 1.0, 1.0])) ** 2
+        sample.gyro_variance = sample.gyro_variance + 0.5 * (np.radians(self['gyro']) * size) ** 2
 
 
 class PositionNoise(Effect):
@@ -191,6 +205,9 @@ class OdomNoise(Effect):
         sample.offset = sample.offset + self['position'] * self.rng.normal(size=3)
         sample.heading += np.radians(self['heading']) * self.rng.normal()
         sample.velocity = sample.velocity + self['velocity'] * self.rng.normal(size=3)
+        sample.variance += self['position'] ** 2
+        sample.heading_variance += np.radians(self['heading']) ** 2
+        sample.velocity_variance += self['velocity'] ** 2
 
 
 class OdomDrift(Effect):
@@ -210,6 +227,8 @@ class OdomDrift(Effect):
         d = self.drift.step(sample.dt, 1.0, self['time'])
         sample.offset = sample.offset + self['position'] * d[:3]
         sample.heading += np.radians(self['heading']) * d[3]
+        sample.variance += self['position'] ** 2
+        sample.heading_variance += np.radians(self['heading']) ** 2
 
 
 IMU_EFFECTS = (InertialNoise, InertialBias, Compass, Vibration, link('imu', 5.0, 'IMU bağlantısı'))

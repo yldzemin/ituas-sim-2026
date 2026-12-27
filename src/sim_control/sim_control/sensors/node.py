@@ -12,6 +12,7 @@ import math
 import signal
 import threading
 from array import array
+from functools import partial
 
 import numpy as np
 import rclpy
@@ -20,7 +21,7 @@ from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import CameraInfo, Image, Imu, JointState, LaserScan, NavSatFix, NavSatStatus
+from sensor_msgs.msg import CameraInfo, Image, Imu, JointState, LaserScan, NavSatFix, NavSatStatus, PointCloud2
 
 from ..catalog import CATALOG
 from ..gazebo import TOPICS, pack, unpack
@@ -48,6 +49,11 @@ def turn(q, roll, pitch, yaw):
     q.x, q.y, q.z, q.w = (v / n for v in r)
 
 
+def diagonal(values):
+    """Kosegeni verilen kovaryans matrisi, satir satir"""
+    return np.diag(np.asarray(values, float)).ravel()
+
+
 class Channel:
     """Bir sensorun yolu: ham konu -> bozucular -> asil konu"""
     name = topic = ''
@@ -55,7 +61,8 @@ class Channel:
 
     def __init__(self, node):
         self.node = node
-        self.effects = [e(node.values, node.rng) for e in EFFECTS[self.name]]
+        rng = node.random(self.name)
+        self.effects = [e(node.values, rng) for e in EFFECTS[self.name]]
         self.last, self.release = None, 0.0
         self.publisher = node.create_publisher(self.message, self.topic, 10)
         # Guvenilir abonelik: buyuk goruntuler kayipli baglantida dusuyor
@@ -67,7 +74,7 @@ class Channel:
         self.last = stamp
         active = [e for e in self.effects if e.enabled]
         if not active:
-            self.publisher.publish(msg)
+            self.publish(msg, None)
             return
         sample = self.decode(msg)
         sample.dt = dt
@@ -80,9 +87,13 @@ class Channel:
             # Kablo ve seri hat sirayi bozmaz: sonraki olcum oncekini gecemez
             when = stamp + sample.delay
             self.release = when if self.release > when + 5.0 else max(self.release, when)
-            self.node.publish_later(self.release, self.publisher, msg)
+            self.node.call_later(self.release, partial(self.publish, msg, sample))
         else:
-            self.publisher.publish(msg)
+            self.publish(msg, sample)
+
+    def publish(self, msg, sample):
+        """sample: islenmis olcum; acik bozucu yoksa None"""
+        self.publisher.publish(msg)
 
     def decode(self, msg):
         raise NotImplementedError
@@ -92,20 +103,57 @@ class Channel:
 
 
 class LidarChannel(Channel):
-    name, topic, message = 'lidar', '/scan', LaserScan
+    """Nokta bulutu; ortadaki katmani /scan olarak da yayinlar (velodyne_laserscan'in yaptigi gibi).
+
+    Ham bulut katman x yon duzenindedir ve donmeyen isinlari sonsuz olarak tasir. Cikan bulutta, velodyne
+    surucusunun yayininda oldugu gibi, yalnizca donen noktalar vardir."""
+    name, topic, message = 'lidar', '/velodyne_points', PointCloud2
+
+    def __init__(self, node):
+        super().__init__(node)
+        self.scan_publisher = node.create_publisher(LaserScan, '/scan', 10)
+        self.rays = None                      # her isinin angles, rise ve yon vektoru
 
     def receive(self, msg):
-        self.node.world.scan = self.decode(msg)                # kamera sisi icin bozulmamis kopya
+        self.node.world.scan = self.decode(msg).nearest(msg.height)      # kamera sisi icin bozulmamis kopya
         super().receive(msg)
 
     def decode(self, msg):
-        ranges = np.array(msg.ranges, np.float64)
-        return LidarSample(ranges=ranges, angles=msg.angle_min + msg.angle_increment * np.arange(ranges.size),
-                           low=msg.range_min, high=msg.range_max)
+        low, high, *field = self.node.lidar
+        if self.rays is None or self.rays[0].size != msg.width * msg.height:
+            left, right, bottom, top = field
+            rise, angles = (a.ravel() for a in np.meshgrid(
+                np.linspace(bottom, top, msg.height), np.linspace(left, right, msg.width), indexing='ij'))
+            flat = np.cos(rise)
+            self.rays = angles, rise, np.column_stack((flat * np.cos(angles), flat * np.sin(angles), np.sin(rise)))
+        points = np.frombuffer(msg.data, np.uint8).reshape(-1, msg.point_step)[:, :12].copy().view(np.float32)
+        with np.errstate(over='ignore', invalid='ignore'):
+            ranges = np.sqrt((points.astype(np.float64) ** 2).sum(axis=1))
+        return LidarSample(ranges=np.where(np.isfinite(ranges), ranges, np.inf), angles=self.rays[0], rise=self.rays[1],
+                           low=low, high=high)
 
     def encode(self, msg, sample):
+        pass                                  # iki mesaj birden kuruldugu icin publish'te yapilir
+
+    def publish(self, msg, sample):
+        sample = sample or self.decode(msg)
         sample.clean()
-        msg.ranges = sample.ranges.astype(np.float32).tolist()
+        self.scan_publisher.publish(self._scan(msg, sample))
+        good = np.isfinite(sample.ranges)
+        rows = np.frombuffer(msg.data, np.uint8).reshape(-1, msg.point_step)[good]
+        rows[:, :12] = (sample.ranges[good, None] * self.rays[2][good]).astype(np.float32).view(np.uint8)
+        msg.width, msg.height, msg.is_dense = len(rows), 1, True
+        msg.row_step = msg.point_step * msg.width
+        msg.data = array('B', rows.tobytes())
+        self.publisher.publish(msg)
+
+    def _scan(self, msg, sample):
+        """Dogrudan kopruyle gelenle ayni katman: 16'nin dokuzuncusu, +1 derece"""
+        middle = slice(msg.height // 2 * msg.width, (msg.height // 2 + 1) * msg.width)
+        angles = sample.angles[middle]
+        return LaserScan(header=msg.header, angle_min=float(angles[0]), angle_max=float(angles[-1]),
+                         angle_increment=float(angles[1] - angles[0]), scan_time=0.1, range_min=sample.low,
+                         range_max=sample.high, ranges=sample.ranges[middle].astype(np.float32))
 
 
 class CameraChannel(Channel):
@@ -143,6 +191,9 @@ class ImuChannel(Channel):
         g.x, g.y, g.z = map(float, sample.gyro)
         a.x, a.y, a.z = map(float, sample.accel)
         turn(msg.orientation, *sample.turn)
+        msg.orientation_covariance = diagonal(sample.turn_variance)
+        msg.angular_velocity_covariance = diagonal(sample.gyro_variance)
+        msg.linear_acceleration_covariance = diagonal(sample.accel_variance)
 
 
 class GpsChannel(Channel):
@@ -189,15 +240,17 @@ class OdomChannel(Channel):
             float(a + b) for a, b in zip((p.position.x, p.position.y, p.position.z), sample.offset))
         v.x, v.y, v.z = (float(a + b) for a, b in zip((v.x, v.y, v.z), sample.velocity))
         turn(p.orientation, 0.0, 0.0, sample.heading)
+        msg.pose.covariance = diagonal([sample.variance] * 3 + [0.0, 0.0, sample.heading_variance])
+        msg.twist.covariance = diagonal([sample.velocity_variance] * 3 + [0.0] * 3)
 
 
 class SensorNode(Node):
     def __init__(self):
         super().__init__('sensors')
         self.values = {k: CATALOG[k].default for k in CATALOG.keys('sensors')}
-        self.rng = np.random.default_rng()
+        self.seed = self.declare_parameter('seed', 0).value    # 0: her seferinde farkli
         self.world = World()
-        self.water_level, self.focal = 0.0, 381.0
+        self.water_level, self.focal = 0.0, 465.6
         self.queue, self.order = [], itertools.count()
         self.lock, self.incoming = threading.Lock(), {}
         self.add_on_set_parameters_callback(self.on_parameters)
@@ -207,6 +260,12 @@ class SensorNode(Node):
         for key in self.values:
             self.values[key] = CATALOG[key].parse(self.get_parameter(key).value)
         self.world.sun = np.array(self.declare_parameter('sun', [0.0, 0.0, 1.0]).value)
+        # Teknenin olculeri: launch dosyasi RobotBuilder.sensors()'tan verir
+        self.world.lidar = np.array(self.declare_parameter('mount.lidar', self.world.lidar.tolist()).value)
+        self.world.camera = np.array(self.declare_parameter('mount.camera', self.world.camera.tolist()).value)
+        self.world.full_speed = self.declare_parameter('full_speed', self.world.full_speed).value
+        self.lidar = self.declare_parameter(                   # en yakin, en uzak (m); sag, sol, alt, ust sinir (rad)
+            'lidar_field', [0.4, 100.0, -math.pi, math.pi, -0.2617994, 0.2617994]).value
 
         self.channels = [c(self) for c in (LidarChannel, CameraChannel, DepthChannel, ImuChannel, GpsChannel,
                                            OdomChannel)]
@@ -224,6 +283,10 @@ class SensorNode(Node):
         self.create_timer(1.0, self.announce, clock=wall)
         self.create_timer(0.004, self.flush, clock=wall)
         self.get_logger().info('sensör kirliliği düğümü hazır: ros2 param dump /sensors')
+
+    def random(self, sensor):
+        """Her sensorun ayri rastgele dizisi vardir: birinin hizi degisse de otekilerin gurultusu ayni kalir"""
+        return np.random.default_rng([self.seed, *sensor.encode()] if self.seed else None)
 
     # ------------------------------------------------------------ ayarlar
     def on_parameters(self, params):
@@ -265,8 +328,8 @@ class SensorNode(Node):
         self.world.propeller = max(speeds, default=0.0)
 
     # ------------------------------------------------------------ gecikme
-    def publish_later(self, when, publisher, msg):
-        heapq.heappush(self.queue, (when, next(self.order), publisher, msg))
+    def call_later(self, when, action):
+        heapq.heappush(self.queue, (when, next(self.order), action))
 
     def flush(self):
         if not self.queue:
@@ -275,8 +338,7 @@ class SensorNode(Node):
         if self.queue[0][0] > now + 10.0:                      # simulasyon basa alindi
             self.queue.clear()
         while self.queue and self.queue[0][0] <= now:
-            _, _, publisher, msg = heapq.heappop(self.queue)
-            publisher.publish(msg)
+            heapq.heappop(self.queue)[2]()
 
 
 def main():

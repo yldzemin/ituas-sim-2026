@@ -93,6 +93,7 @@ struct Settings
     bool deadZone{true};     // ESC olu bolgesi
     bool reaction{true};     // pervanenin govdeye uyguladigi ters tork
     double power{1.0};       // batarya durumu: 1 dolu, 0.8 ise itki siniri %80
+    double timeout{1.0};     // s, bu kadar komut gelmezse motorlar durur (0: son komut suresiz gecerli)
   } motor;
 
   /// Tekneye sonradan eklenen yuk (batarya, faydali yuk). Konum: base_link'e gore
@@ -162,6 +163,7 @@ struct Settings
     f("motor.dead_zone", s.motor.deadZone);
     f("motor.reaction", s.motor.reaction);
     f("motor.power", s.motor.power);
+    f("motor.timeout", s.motor.timeout);
 
     f("payload.mass", s.payload.mass);
     f("payload.x", s.payload.x);
@@ -219,6 +221,7 @@ struct Settings
     lim(wind.gustTime, 0.2, 120.0);
     lim(wind.meander, 0.0, 90.0);
     lim(motor.power, 0.0, 1.0);
+    lim(motor.timeout, 0.0, 60.0);
     lim(payload.mass, 0.0, 200.0);
     for (double *scale : {&force.skinFrictionScale, &force.crossFlowScale, &force.waveMakingScale,
         &force.appendageScale, &force.windScale})

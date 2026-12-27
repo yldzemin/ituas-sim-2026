@@ -47,7 +47,7 @@ def test_start_can_be_given():
     assert (start.x, start.y, start.yaw) == pytest.approx((5.0, 0.0, 1.570796), abs=1e-5)
 
 
-@pytest.mark.parametrize('boat, mass', [('ship', 5.2), ('boat_2025', 99.2)])
+@pytest.mark.parametrize('boat, mass', [('ship', 32.24), ('boat_2025', 99.2)])
 def test_robot(boat, mass):
     root = ET.fromstring(RobotBuilder(SimulationConfig({'world.boat': boat, 'world.friction': 0.45}), URDF).text())
     assert sum(float(m.get('value')) for m in root.iter('mass')) == pytest.approx(mass)
@@ -56,6 +56,16 @@ def test_robot(boat, mass):
     assert set(friction) == solid and set(friction.values()) == {0.45}
     for link in root.findall('link'):          # SDF cevirici surtunmeyi yalnizca bu adlara verir
         assert all(c.get('name').startswith(link.get('name') + '_collision') for c in link.findall('collision'))
+
+
+def test_sensor_node_learns_the_boat():
+    def told(boat, **ticks):
+        return RobotBuilder(SimulationConfig({'world.boat': boat, **{'world.' + k: v for k, v in ticks.items()}}), URDF).sensors()
+    small, big = told('ship'), told('boat_2025')
+    assert big['mount.lidar'] == pytest.approx([2 * v for v in small['mount.lidar']])
+    assert small['full_speed'] == pytest.approx(586, abs=5) and big['full_speed'] < small['full_speed']
+    assert small['lidar_field'] == pytest.approx([0.4, 100, -np.pi, np.pi, -np.radians(15), np.radians(15)], abs=1e-4)
+    assert 'lidar_field' not in told('ship', lidar=False)
 
 
 def test_only_ticked_sensors_are_mounted():

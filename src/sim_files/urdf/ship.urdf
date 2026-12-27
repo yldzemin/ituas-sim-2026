@@ -4,10 +4,12 @@
   <!-- ===================== GOVDE ===================== -->
   <link name="base_link">
     <inertial>
-      <origin xyz="-0.039 -0.0056 -0.034" rpy="0 0 0"/>
-      <mass value="5.0"/>
-      <!-- 5 kg, 1.208 x 0.782 x 0.740 m kutu varsayimi -->
-      <inertia ixx="0.4828" iyy="0.8358" izz="0.8627" ixy="0" ixz="0" iyz="0"/>
+      <!-- KTR Mayis 2026, tablo 2.3: 11 parcanin kutlesi ve yeri (toplam 32,0 kg), motorlar W30 (0,42 kg).
+           KTR ekseninden buraya: x + 0.102, y - 0.008, z - 0.038 (motorlarin iki eksendeki yerinden).
+           Atalet ayni tablodan: parcalar teknik resimdeki boylarinda kutu, govdeler ince kabuk kabul edildi. -->
+      <origin xyz="-0.0404 -0.0069 -0.0485" rpy="0 0 0"/>
+      <mass value="32.04"/>
+      <inertia ixx="2.431" iyy="3.452" izz="3.773" ixy="0.023" ixz="-0.103" iyz="0.038"/>
     </inertial>
 
     <!-- Collision: hull_scan.py ile gercek govdeden olculdu.
@@ -2102,6 +2104,7 @@
   </joint>
 
   <!-- ===================== SENSORLER ===================== -->
+  <!-- Lidar ve kameranin yeri KTR tablo 2.3'ten -->
   <link name="gpu_lidar">
     <visual>
       <geometry>
@@ -2116,7 +2119,7 @@
  <joint name="lidar_joint" type="fixed">
   <parent link="base_link"/>
   <child link="gpu_lidar"/>
-  <origin xyz="0.0 0 0.31" rpy="0 0 0"/>
+  <origin xyz="0.014 -0.009 0.312" rpy="0 0 0"/>
 </joint>
 
   <link name="camera_link"/>
@@ -2124,7 +2127,17 @@
   <joint name="camera_joint" type="fixed">
     <parent link="base_link"/>
     <child link="camera_link"/>
-    <origin xyz="0.5 0 0.4" rpy="0 0 0"/>
+    <!-- Tabloda x 0,055; bu STL'de orasi kutunun icinde kaliyor, mercek kutunun onune alindi -->
+    <origin xyz="0.13 -0.009 0.249" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Goruntulerin cercevesi (REP 103): x saga, y asagi, z ileri. OpenCV ve depth_image_proc bunu bekler -->
+  <link name="camera_optical_link"/>
+
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_link"/>
+    <origin xyz="0 0 0" rpy="-1.5707963 0 -1.5707963"/>
   </joint>
 
   <!-- IMU ve GPS yerleri varsayimdir: tekneye takilinca buradan guncelleyin -->
@@ -2146,7 +2159,8 @@
 
   <!-- ===================== GAZEBO EKLENTILERI ===================== -->
 
-  <!-- Lidar: gz /scan -> ROS /scan -->
+  <!-- Velodyne VLP-16: 16 katman, dusey +-15 derece, 10 Hz'te 0,2 derece, 100 m.
+       En yakin mesafe velodyne surucusunun varsayilani. ROS: /velodyne_points, ortadaki katman /scan -->
   <gazebo reference="gpu_lidar">
     <sensor name="gpu_lidar" type="gpu_lidar">
       <topic>scan</topic>
@@ -2157,22 +2171,22 @@
       <lidar>
         <scan>
           <horizontal>
-            <samples>360</samples>
+            <samples>1800</samples>
             <resolution>1</resolution>
             <min_angle>-3.14159</min_angle>
             <max_angle>3.14159</max_angle>
           </horizontal>
           <vertical>
-            <samples>1</samples>
+            <samples>16</samples>
             <resolution>1</resolution>
-            <min_angle>0</min_angle>
-            <max_angle>0</max_angle>
+            <min_angle>-0.2617994</min_angle>
+            <max_angle>0.2617994</max_angle>
           </vertical>
         </scan>
         <range>
-          <min>0.12</min>
-          <max>20.0</max>
-          <resolution>0.01</resolution>
+          <min>0.4</min>
+          <max>100.0</max>
+          <resolution>0.002</resolution>
         </range>
         <!-- Su yuzeyini (visibility_flags 8) gormez: gercekte kizilotesi isin siyirma acida sudan geri donmez.
              Sudan donen seyrek noktalari sensor node'undaki "Su yansimasi" bozucusu uretir. -->
@@ -2181,15 +2195,15 @@
     </sensor>
   </gazebo>
 
-  <!-- Kamera: gz /camera/image_raw -> ROS /camera/image_raw -->
+  <!-- OAK-D renkli kamera (IMX378, 4:3): yatay 69, dusey 55 derece -->
   <gazebo reference="camera_link">
     <sensor name="camera" type="camera">
       <topic>camera/image_raw</topic>
-      <gz_frame_id>camera_link</gz_frame_id>
+      <gz_frame_id>camera_optical_link</gz_frame_id>
       <update_rate>15</update_rate>
       <always_on>true</always_on>
       <camera>
-        <horizontal_fov>1.3963</horizontal_fov>
+        <horizontal_fov>1.2043</horizontal_fov>
         <image>
           <width>640</width>
           <height>480</height>
@@ -2203,25 +2217,26 @@
     </sensor>
   </gazebo>
 
-  <!-- Derinlik kamerasi: renkli kamerayla ayni yerde. Panelden (world.depth) acilir -->
+  <!-- OAK-D stereo derinligi, renkli goruntuye hizali. 0,7 m'den yakini ve 35 m'den uzagi olcemez.
+       Panelden (world.depth) acilir -->
   <gazebo reference="camera_link">
     <sensor name="depth_camera" type="depth_camera">
       <topic>camera/depth/image_raw</topic>
-      <gz_frame_id>camera_link</gz_frame_id>
+      <gz_frame_id>camera_optical_link</gz_frame_id>
       <update_rate>15</update_rate>
       <always_on>true</always_on>
       <camera>
         <!-- camera_info konusu renkli kameraninkiyle karismasin -->
         <camera_info_topic>camera/depth/camera_info</camera_info_topic>
-        <horizontal_fov>1.3963</horizontal_fov>
+        <horizontal_fov>1.2043</horizontal_fov>
         <image>
           <width>640</width>
           <height>480</height>
           <format>R_FLOAT32</format>
         </image>
         <clip>
-          <near>0.2</near>
-          <far>40</far>
+          <near>0.7</near>
+          <far>35</far>
         </clip>
       </camera>
     </sensor>
@@ -2259,21 +2274,28 @@
     <plugin filename="libItuasBoatHydro.so" name="ituas::BoatHydro">
       <link>base_link</link>
       <hull>package://sim_files/urdf/hull/ship_hull.obj</hull>
+      <!-- Motor basina CubeMars W30, 6S. Itki sinirlari uretici sayfasindan: ileri 7,7, geri 5,8 kgf.
+           Uretici devir tablosu vermiyor; katsayilar motor sabitlerinden hesaplandi: KV320, 0,22 ohm, 24 V ve 30 A'da
+           5570 dev/dk ve 0,9 Nm. T = kt rho n^2 D^4, Q = kq rho n^2 D^5 (n: devir/s).
+           zero_thrust_advance: hatve/cap orani 1,2 olan nozullu pervane icin literaturden -->
       <thruster>
         <joint>left_prop_joint</joint>
-        <diameter>0.06</diameter>
-        <!-- T = kt * rho * n^2 * D^4 (n: devir/s). Eski Thruster'daki 0.004422 (rad/s) ile ayni -->
-        <thrust_coefficient>0.17457</thrust_coefficient>
-        <max_forward>30</max_forward>
-        <max_reverse>30</max_reverse>
+        <diameter>0.0761</diameter>
+        <thrust_coefficient>0.26</thrust_coefficient>
+        <torque_coefficient>0.035</torque_coefficient>
+        <zero_thrust_advance>0.93</zero_thrust_advance>
+        <max_forward>75.5</max_forward>
+        <max_reverse>56.9</max_reverse>
         <spin>1</spin>
       </thruster>
       <thruster>
         <joint>right_prop_joint</joint>
-        <diameter>0.06</diameter>
-        <thrust_coefficient>0.17457</thrust_coefficient>
-        <max_forward>30</max_forward>
-        <max_reverse>30</max_reverse>
+        <diameter>0.0761</diameter>
+        <thrust_coefficient>0.26</thrust_coefficient>
+        <torque_coefficient>0.035</torque_coefficient>
+        <zero_thrust_advance>0.93</zero_thrust_advance>
+        <max_forward>75.5</max_forward>
+        <max_reverse>56.9</max_reverse>
         <spin>-1</spin>
       </thruster>
     </plugin>
@@ -2299,7 +2321,8 @@
       <odom_frame>odom</odom_frame>
       <robot_base_frame>base_link</robot_base_frame>
       <dimensions>3</dimensions>
-      <odom_publish_frequency>30</odom_publish_frequency>
+      <!-- 4 ms'lik adimin kati olmali: 30 Hz istenince 27,8 geliyordu -->
+      <odom_publish_frequency>50</odom_publish_frequency>
     </plugin>
   </gazebo>
 

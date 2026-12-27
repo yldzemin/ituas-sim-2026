@@ -15,6 +15,7 @@ Eski adlar da gecerlidir: wave_gain, wave_period, wave_direction_deg, current_x,
 import math
 import signal
 import threading
+import time
 
 import rclpy
 from gz.msgs10.param_pb2 import Param
@@ -51,6 +52,7 @@ class Disturbance(Node):
         self.lock = threading.Lock()
         self.incoming = None           # Gazebo'dan gelen son ayarlar (baska is parcaciginda yazilir)
         self.settings = {}             # Gazebo'da gecerli oldugu bilinen ayarlar
+        self.quiet = 0.0               # s, bizim son degisikligimize yanit gelene kadar eski degerler geri yazilmaz
         self.mirroring = False         # True iken parametre degisikligi Gazebo'dan geliyordur
         self.gz = GzNode()
         self.publisher = self.gz.advertise(SET_TOPIC, Param)
@@ -68,7 +70,7 @@ class Disturbance(Node):
     def mirror(self):
         with self.lock:
             values, self.incoming = self.incoming, None
-        if not values or values == self.settings:
+        if not values or time.monotonic() < self.quiet:
             return
         self.mirroring = True
         try:
@@ -81,7 +83,8 @@ class Disturbance(Node):
                 self.get_logger().info(f'{len(values)} su fizigi ayari hazir: ros2 param dump /disturbance')
             else:
                 changed = [k for k, v in wanted.items() if self.get_parameter(k).value != v]
-                self.set_parameters([Parameter(k, value=wanted[k]) for k in changed])
+                if changed:            # panelden degistirildi ya da Gazebo sinir disi degeri siniri asmayana cevirdi
+                    self.set_parameters([Parameter(k, value=wanted[k]) for k in changed])
             self.settings = values
         finally:
             self.mirroring = False
@@ -115,6 +118,7 @@ class Disturbance(Node):
                 msg.params[key].type = DOUBLE
                 msg.params[key].double_value = value
             self.publisher.publish(msg)
+            self.quiet = time.monotonic() + 0.5
             self.get_logger().info(', '.join(f'{k} = {v:g}' for k, v in update.items()))
         return SetParametersResult(successful=True)
 

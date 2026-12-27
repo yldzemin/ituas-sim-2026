@@ -40,7 +40,7 @@ def presets():
 
 # Tekneye ve bilgisayara ait ayarlar: panelde hazir ayar secilince oldugu gibi kalir
 OWN = ('world.window', 'world.trees', 'world.boat', 'world.friction', 'world.egypt', 'world.norway', 'payload.',
-       'motor.')
+       'motor.', 'world.sensor_seed')
 
 
 class SimulationConfig:

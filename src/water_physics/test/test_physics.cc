@@ -80,21 +80,29 @@ class Simulation
   private: double time{0.0};
 };
 
-/// ship.urdf'teki tekne; atalet kutleyle orantili buyur
-Simulation<BoatModel> boat(double _mass = 5.2)
+constexpr double kMass = 32.24, kForward = 75.5, kReverse = 56.9;      // kg; N, motor basina
+
+/// ship.urdf'teki tekne; baska kutlede atalet orantili degisir
+Simulation<BoatModel> boat(double _mass = kMass)
 {
   static const HullModel hull = HullModel::load(HULL_FILE);
   MassProperties m;
   m.mass = _mass;
-  m.com = Eigen::Vector3d(-0.0558, -0.0058, -0.0478);
-  m.inertia << 0.521, 0.0, -0.030, 0.0, 0.897, 0.0, -0.030, 0.0, 0.913;
-  m.inertia *= _mass / 5.2;
+  m.com = Eigen::Vector3d(-0.0431, -0.0070, -0.0506);
+  m.inertia << 2.468, 0.022, -0.132, 0.022, 3.513, 0.037, -0.132, 0.037, 3.825;
+  m.inertia *= _mass / kMass;
   std::vector<Thruster> motors;
   for (const double side : {1.0, -1.0})
   {
     Thruster::Config c;
     c.position = Eigen::Vector3d(-0.475, side > 0 ? 0.249 : -0.272, -0.392);
     c.hand = side;
+    c.diameter = 0.0761;
+    c.kt = 0.26;
+    c.kq = 0.035;
+    c.j0 = 0.93;
+    c.maxForward = kForward;
+    c.maxReverse = kReverse;
     motors.emplace_back(c);
   }
   BoatModel model(hull, m, motors);
@@ -125,7 +133,7 @@ class Boat : public ::testing::Test
 
 TEST_F(Boat, KendiAgirligiKadarSuIter)
 {
-  for (const double mass : {5.2, 20.0, 35.0})
+  for (const double mass : {5.2, 20.0, kMass, 45.0})
   {
     auto s = boat(mass);
     s.run(10.0);
@@ -154,21 +162,29 @@ TEST_F(Boat, SonHizAdimBoyunaBagliDegil)
     s.run(20.0, dt);
     speeds.push_back(forwardSpeed(s));
   }
-  EXPECT_NEAR(speeds[0], 1.77, 0.15);
+  EXPECT_NEAR(speeds[0], 1.07, 0.10);
   EXPECT_NEAR(speeds[1], speeds[0], 0.02);
   EXPECT_NEAR(speeds[2], speeds[0], 0.03);
 }
 
 TEST_F(Boat, DurgunSudaTamGazdaDevrilmez)
 {
-  for (const double mass : {5.2, 10.0, 20.0, 35.0})
-  {
-    auto s = boat(mass);
-    throttle(s, 30.0, 30.0);
-    s.run(15.0);
-    EXPECT_LT(s.tilt(), 15.0) << mass << " kg";
-    EXPECT_GT(forwardSpeed(s), 1.5) << mass << " kg";
-  }
+  for (const double mass : {27.0, kMass, 40.0})
+    for (const double side : {1.0, -1.0})                // -1: oldugu yerde donus
+    {
+      auto s = boat(mass);
+      throttle(s, side > 0 ? kForward : -kReverse, kForward);
+      double worst = 0.0;
+      for (int i = 0; i < 150; ++i)
+      {
+        s.run(0.1);
+        worst = std::max(worst, s.tilt());
+      }
+      EXPECT_LT(worst, 45.0) << mass << " kg";           // gaz birden acilinca burun bir an 35-40 derece kalkar
+      EXPECT_LT(s.tilt(), 15.0) << mass << " kg";
+      if (side > 0)
+        EXPECT_GT(forwardSpeed(s), 2.0) << mass << " kg";
+    }
 }
 
 TEST_F(Boat, HicbirBaslangictaPatlamaz)
@@ -177,12 +193,12 @@ TEST_F(Boat, HicbirBaslangictaPatlamaz)
   const auto random = [&rng](double _lo, double _hi) {return std::uniform_real_distribution<>(_lo, _hi)(rng);};
   for (int i = 0; i < 100; ++i)
   {
-    auto s = boat(std::array<double, 4>{1.5, 5.2, 20.0, 55.0}[i % 4]);
+    auto s = boat(std::array<double, 4>{5.2, 20.0, kMass, 55.0}[i % 4]);
     s.body.position.z() = random(-1.5, 1.5);
     s.body.rotation = Eigen::Quaterniond(random(-1, 1), random(-1, 1), random(-1, 1), random(-1, 1)).normalized();
     s.body.velocity = Eigen::Vector3d(random(-5, 5), random(-5, 5), random(-5, 5));
     s.body.angular = Eigen::Vector3d(random(-5, 5), random(-5, 5), random(-5, 5));
-    throttle(s, random(-30, 30), random(-30, 30));
+    throttle(s, random(-kReverse, kForward), random(-kReverse, kForward));
     if (i % 2)
     {
       s.env.set("waves.height", random(0.05, 0.8));

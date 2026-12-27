@@ -16,16 +16,24 @@ class World:
     roll: float = 0.0
     pitch: float = 0.0
     yaw: float = 0.0
-    height: float = 0.28                      # m, base_link'in sudan yuksekligi
+    height: float = 0.18                      # m, base_link'in sudan yuksekligi
     rates: np.ndarray = field(default_factory=lambda: np.zeros(3))       # rad/s, govde ekseninde
     propeller: float = 0.0                    # rad/s, en hizli pervane
     sun: np.ndarray = field(default_factory=lambda: np.array([0.0, 0.0, 1.0]))   # gunese dogru birim vektor
     scan: object = None                       # son bozulmamis LidarSample (kamera sisi icin uzaklik)
+    # Takili olduklari yer ve tam gaz devri secilen tekneden gelir (sim_control.world.RobotBuilder.sensors)
+    lidar: np.ndarray = field(default_factory=lambda: np.array([0.014, -0.009, 0.312]))    # m, base_link'e gore
+    camera: np.ndarray = field(default_factory=lambda: np.array([0.13, -0.009, 0.249]))
+    full_speed: float = 586.0                 # rad/s, tam gazda pervane hizi
 
     def down(self, x, y, z):
         """Govde eksenindeki bir yonun dunyada asagi bileseni"""
         sr, cr, sp, cp = np.sin(self.roll), np.cos(self.roll), np.sin(self.pitch), np.cos(self.pitch)
         return sp * x - cp * sr * y - cp * cr * z
+
+    def above(self, mount):
+        """Teknedeki bir noktanin sudan yuksekligi, m"""
+        return self.height - self.down(*mount)
 
     def to_body(self, v):
         """Dunya eksenindeki vektoru govde eksenine cevirir"""

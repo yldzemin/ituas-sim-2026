@@ -21,10 +21,10 @@
 
 namespace
 {
-constexpr double kForwardStep = 2.0;  // N, W/S basina
-constexpr double kTurnStep = 1.0;     // N, A/D basina
-constexpr double kMaxForward = 14.0;  // N, motor basina
-constexpr double kMaxTurn = 5.0;      // N; toplam 19 N'u gecmez (30 N'da tekne devrilebiliyor)
+constexpr double kForwardStep = 5.0;  // N, W/S basina
+constexpr double kTurnStep = 2.5;     // N, A/D basina
+constexpr double kMaxForward = 50.0;  // N, motor basina; W30'un siniri ileri 75, geri 57 N
+constexpr double kMaxTurn = 15.0;     // N
 
 volatile std::sig_atomic_t g_quit = 0;
 void on_signal(int) {g_quit = 1;}

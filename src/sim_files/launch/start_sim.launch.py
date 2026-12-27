@@ -47,13 +47,13 @@ SHORTCUTS = {
     'wave_dir': 'waves.direction',
 }
 COURSES = {'misir': 'world.course_egypt', 'norvec': 'world.course_norway', 'teknofest': 'world.course'}
-# (ayar, ROS konusu, ROS turu, Gazebo turu)
+# (ayar, Gazebo konusu, ROS turu, Gazebo turu, ROS konusu)
 SENSORS = [
-    ('world.lidar', '/scan', 'sensor_msgs/msg/LaserScan', 'gz.msgs.LaserScan'),
-    ('world.camera', '/camera/image_raw', 'sensor_msgs/msg/Image', 'gz.msgs.Image'),
-    ('world.depth', '/camera/depth/image_raw', 'sensor_msgs/msg/Image', 'gz.msgs.Image'),
-    ('world.imu', '/imu/data', 'sensor_msgs/msg/Imu', 'gz.msgs.IMU'),
-    ('world.gps', '/gps/fix', 'sensor_msgs/msg/NavSatFix', 'gz.msgs.NavSat'),
+    ('world.lidar', '/scan/points', 'sensor_msgs/msg/PointCloud2', 'gz.msgs.PointCloudPacked', '/velodyne_points'),
+    ('world.camera', '/camera/image_raw', 'sensor_msgs/msg/Image', 'gz.msgs.Image', '/camera/image_raw'),
+    ('world.depth', '/camera/depth/image_raw', 'sensor_msgs/msg/Image', 'gz.msgs.Image', '/camera/depth/image_raw'),
+    ('world.imu', '/imu/data', 'sensor_msgs/msg/Imu', 'gz.msgs.IMU', '/imu/data'),
+    ('world.gps', '/gps/fix', 'sensor_msgs/msg/NavSatFix', 'gz.msgs.NavSat', '/gps/fix'),
 ]
 
 
@@ -143,6 +143,12 @@ def nvidia_offload_env(choice):
     return env if 'NVIDIA-G0' in providers else {}
 
 
+def transport_env(share):
+    """Buyuk goruntuler kaybolmasin (config/fastdds.xml). Kullanici kendi ayarini vermisse ona dokunulmaz"""
+    names = ('FASTRTPS_DEFAULT_PROFILES_FILE', 'FASTDDS_DEFAULT_PROFILES_FILE', 'FASTDDS_BUILTIN_TRANSPORTS')
+    return {} if any(os.environ.get(n) for n in names) else {names[0]: os.path.join(share, 'config', 'fastdds.xml')}
+
+
 def launch_gazebo(context, world_file, gui):
     gpu_env = nvidia_offload_env(LaunchConfiguration('nvidia').perform(context))
     actions = [SetEnvironmentVariable(k, v) for k, v in gpu_env.items()]
@@ -175,8 +181,11 @@ def make_bridge(config, course):
         '/vrx/debug/wind/speed@std_msgs/msg/Float32[gz.msgs.Float',
         '/vrx/debug/wind/direction@std_msgs/msg/Float32[gz.msgs.Float',
     ]
-    if config['world.camera']:
-        topics.append('/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo')
+    for key, topic in (('world.camera', '/camera/camera_info'), ('world.depth', '/camera/depth/camera_info')):
+        if config[key]:
+            topics.append(topic + '@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo')
+    if config['world.lidar'] and not config['world.sensor_effects']:         # yoksa sensor node'u buluttan cikarir
+        topics.append('/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan')
     raw = '/raw' if config['world.sensor_effects'] else ''
     # Teknenin nelere degdigini gercekte hicbir sensor soylemez: her zaman /raw altinda
     remap = [('/model/boat/odometry', raw + '/odom'), ('/model/boat/pose', '/tf'),
@@ -184,11 +193,11 @@ def make_bridge(config, course):
     if course is not None and 'otter' in course.data:
         topics.append('/model/otter/odometry@nav_msgs/msg/Odometry[gz.msgs.Odometry')
         remap.append(('/model/otter/odometry', '/raw/otter/odom'))
-    for key, topic, ros_type, gz_type in SENSORS:
+    for key, topic, ros_type, gz_type, name in SENSORS:
         if config[key]:
             topics.append(f'{topic}@{ros_type}[{gz_type}')
-            if raw:
-                remap.append((topic, raw + topic))
+            if raw + name != topic:
+                remap.append((topic, raw + name))
     return Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
                 arguments=topics, remappings=remap)
 
@@ -208,7 +217,8 @@ def start(context, *args, **kwargs):
     at = world.start
     sim_time = {'use_sim_time': True}
 
-    actions = [LogInfo(msg='UYARI: ' + w) for w in world.warnings]
+    actions = [SetEnvironmentVariable(k, v) for k, v in transport_env(share).items()]
+    actions += [LogInfo(msg='UYARI: ' + w) for w in world.warnings]
     points = world.points()
     remove([POINTS])                          # onceki parkurunkiler kalmasin
     if points:
@@ -233,7 +243,8 @@ def start(context, *args, **kwargs):
     ]
     if config['world.sensor_effects']:
         actions.append(Node(package='sim_control', executable='sensor_node', output='screen',
-                            parameters=[{**config.of('sensors'), 'sun': list(world.sun()), **sim_time}]))
+                            parameters=[{**config.of('sensors'), **robot.sensors(), 'sun': list(world.sun()),
+                                         'seed': config['world.sensor_seed'], **sim_time}]))
     if gui:
         actions.append(Node(package='sim_control', executable='gui_camera', output='screen',
                             arguments=[str(at.x), str(at.y), str(at.yaw)]))

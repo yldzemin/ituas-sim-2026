@@ -114,13 +114,100 @@ def test_messages_round_trip():
     assert gazebo.unpack(gazebo.pack(values)) == values
 
 
+def make_channel(name, seed=0, **settings):
+    """Sensor kanali, ROS olmadan: (kanal, yayinlananlar)"""
+    channels, sent = pytest.importorskip('sim_control.sensors.node'), []
+    publisher = SimpleNamespace(publish=sent.append)
+    node = SimpleNamespace(values={**CATALOG.defaults(), **{k.replace('__', '.'): v for k, v in settings.items()}},
+                           world=World(), water_level=0.0, lidar=[0.4, 100.0, -np.pi, np.pi, -0.2618, 0.2618],
+                           random=lambda sensor: np.random.default_rng([seed, *sensor.encode()] if seed else None),
+                           create_publisher=lambda *_: publisher, create_subscription=lambda *_: None)
+    return getattr(channels, name)(node), sent
+
+
+def cloud(ranges):
+    """Gazebo'nun bulutu: katman x yon duzeninde, donmeyen isin sonsuz"""
+    from sensor_msgs.msg import PointCloud2
+    rows, columns = ranges.shape
+    rise, angle = np.meshgrid(np.linspace(-0.2618, 0.2618, rows), np.linspace(-np.pi, np.pi, columns), indexing='ij')
+    data = np.zeros((rows * columns, 8), np.float32)
+    with np.errstate(invalid='ignore'):
+        data[:, :3] = (ranges[..., None] * np.stack((np.cos(rise) * np.cos(angle), np.cos(rise) * np.sin(angle),
+                                                     np.sin(rise)), axis=-1)).reshape(-1, 3)
+    return PointCloud2(height=rows, width=columns, point_step=32, row_step=32 * columns, data=data.tobytes())
+
+
+def points(message):
+    return np.frombuffer(message.data, np.float32).reshape(-1, 8)[:, :3]
+
+
+def test_cloud_keeps_the_returns_and_gives_the_scan():
+    ranges = np.full((16, 1800), np.inf)
+    ranges[:, 900:1000] = 7.0
+    ranges[8, 100] = 12.0
+    ranges[3, 200] = 0.2                                       # cok yakin
+    channel, sent = make_channel('LidarChannel')
+    channel.receive(cloud(ranges))
+    scan, out = sent
+    assert (out.height, out.width, out.is_dense) == (1, 1601, True)
+    assert np.sort(np.linalg.norm(points(out), axis=1)) == pytest.approx([7.0] * 1600 + [12.0], abs=1e-4)
+    assert np.flatnonzero(np.isfinite(scan.ranges)).tolist() == [100, *range(900, 1000)]
+    assert scan.ranges[100] == pytest.approx(12.0) and scan.angle_min == pytest.approx(-np.pi)
+    seen = channel.node.world.scan                             # kamera sisi: her yondeki en yakin cisim
+    assert seen.ranges.shape == (1800,) and seen.ranges[950] == pytest.approx(7.0)
+
+
+def test_cloud_noise_stays_on_the_ray():
+    channel, sent = make_channel('LidarChannel', lidar__noise__enabled=True, lidar__noise__sigma=0.1)
+    channel.receive(cloud(np.full((16, 1800), 20.0)))
+    noisy, clean = points(sent[1]), points(cloud(np.full((16, 1800), 20.0)))
+    far = np.linalg.norm(noisy, axis=1)
+    assert far.std() == pytest.approx(0.2, rel=0.05)           # 0,1 m sabit + 20 m'nin %0,5'i
+    assert np.abs(np.cross(noisy / far[:, None], clean / 20.0)).max() < 1e-5
+
+
+def test_only_downward_rays_reach_the_water():
+    channel, sent = make_channel('LidarChannel', lidar__water__enabled=True, lidar__water__chance=100.0,
+                                 lidar__water__reach=30.0, lidar__water__ripple=0.0)
+    channel.receive(cloud(np.full((16, 1800), np.inf)))
+    hits = points(sent[1])
+    height = channel.node.world.height + 0.312
+    assert len(hits) > 5000 and hits[:, 2] == pytest.approx(np.full(len(hits), -height), abs=1e-3)
+
+
+def test_same_seed_gives_the_same_noise():
+    def noise(seed):
+        channel, sent = make_channel('ImuChannel', seed, imu__noise__enabled=True)
+        for _ in range(3):
+            channel.receive(pytest.importorskip('sensor_msgs.msg').Imu())
+        return [m.linear_acceleration.x for m in sent]
+    assert noise(5) == noise(5) != noise(6)
+    assert noise(0) != noise(0)
+
+
+def test_covariance_tells_the_size_of_the_noise():
+    from sensor_msgs.msg import Imu
+    from nav_msgs.msg import Odometry
+    channel, sent = make_channel('ImuChannel', imu__noise__enabled=True, imu__noise__accel=0.2, imu__noise__attitude=1.0)
+    channel.receive(Imu())
+    assert np.diag(np.reshape(sent[0].linear_acceleration_covariance, (3, 3))) == pytest.approx([0.04] * 3)
+    assert np.sqrt(np.diag(np.reshape(sent[0].orientation_covariance, (3, 3)))) == pytest.approx(np.radians([1, 1, 0]))
+    channel, sent = make_channel('OdomChannel', odom__noise__enabled=True, odom__noise__position=0.3)
+    for second in (1, 2):
+        message = Odometry()
+        message.header.stamp.sec = second
+        channel.receive(message)
+    assert np.sqrt(np.diag(np.reshape(sent[0].pose.covariance, (6, 6)))) == pytest.approx(
+        [0.3] * 3 + [0, 0, np.radians(0.5)])
+    channel, sent = make_channel('ImuChannel')                 # bozucu yoksa olcum kusursuz
+    channel.receive(Imu())
+    assert not np.any(sent[0].orientation_covariance)
+
+
 def test_first_odometry_after_a_start_is_dropped():
     """Gazebo'nun ilk hizi yanlistir: tekne (0, 0, 0)'dan baslangic yerine bir adimda gelmis gibi"""
     channels = pytest.importorskip('sim_control.sensors.node')
-    sent = []
-    node = SimpleNamespace(values=CATALOG.defaults(), rng=np.random.default_rng(1), world=World(), water_level=0.0,
-                           create_publisher=lambda *_: SimpleNamespace(publish=sent.append), create_subscription=lambda *_: None)
-    channel = channels.OdomChannel(node)
+    channel, sent = make_channel('OdomChannel')
     for ms in (100, 120, 140, 50, 70):                         # sonra dunya basa alinir
         message = channels.Odometry()
         message.header.stamp.nanosec = ms * 10**6

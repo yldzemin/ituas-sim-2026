@@ -33,7 +33,7 @@ WORLD = Section('Ortam', (
     )),
     Group('Tekne', (
         P('world.boat', 'Model', 'ship', choices=(
-            ('ship', '2026 teknesi (5,2 kg)'), ('boat_2025', '2025 modeli (2 kat ölçek, 99 kg)'))),
+            ('ship', '2026 teknesi (32 kg, 2 × W30)'), ('boat_2025', '2025 modeli (2,4 m, 99 kg)'))),
         P('world.friction', 'Temas sürtünmesi', 0.3, 0, 1.5, 0.05,
           hint='Gövdenin şamandıra, iskele ve kıyıya sürtünmesi. Islak plastik 0.2-0.4, lastik takoz 0.8'),
     )),
@@ -43,13 +43,15 @@ WORLD = Section('Ortam', (
         P('world.start_yaw', 'Yön', 0.0, -180, 180, 5, '°'),
     ), 'world.start_custom', False, 'Kapalıyken tekne parkurun başlangıcında, parkur yoksa ortada başlar'),
     Group('Takılı sensörler', (
-        P('world.lidar', 'Lidar  /scan', True),
+        P('world.lidar', 'Lidar  /velodyne_points, /scan', True),
         P('world.camera', 'Kamera  /camera/image_raw', True),
         P('world.depth', 'Derinlik kamerası  /camera/depth/image_raw', False),
         P('world.imu', 'IMU  /imu/data', True),
         P('world.gps', 'GPS  /gps/fix', True),
         P('world.sensor_effects', 'Sensör kirliliği düğümü', True,
           hint='Kapalıyken sensörler doğrudan ve kusursuz yayınlanır, Sensörler sekmesi etkisizdir'),
+        P('world.sensor_seed', 'Gürültü tohumu', 0, 0, 9999, 1,
+          hint='0: gürültü her seferinde farklı. Aynı sayı aynı gürültüyü üretir, deneme tekrarlanabilir'),
     )),
 ), 'world', 'Bu sekmedeki değişiklikler simülasyon yeniden başlatılınca geçerli olur.')
 
@@ -144,6 +146,8 @@ FORCES = Section('Sürtünme ve kuvvetler', (
 MOTOR = Section('Motor ve yük', (
     Group('İtki sınırı', (
         P('motor.power', 'Batarya gücü', 1.0, 0, 1, 0.05, hint='0.8: azami itki %80\'e düşer'),
+        P('motor.timeout', 'Komut kesilince dur', 1.0, 0, 60, 0.5, 's',
+          'Bu süre itki komutu gelmezse motorlar durur. 0: son komut süresiz geçerli'),
     )),
     _toggle('motor.lag', 'Motor gecikmesi', 'Pervane komutu yaklaşık 0,13 saniyede yakalar'),
     _toggle('motor.inflow', 'Hızla itki kaybı', 'Tekne hızlandıkça pervane daha az iter'),
@@ -151,7 +155,7 @@ MOTOR = Section('Motor ve yük', (
     _toggle('motor.dead_zone', 'ESC ölü bölgesi', 'Çok küçük komutlarda motor dönmez'),
     _toggle('motor.reaction', 'Pervane ters torku', 'Dönen pervanenin gövdeyi ters yöne çevirmesi'),
     Group('Ek yük', (
-        P('payload.mass', 'Kütle', 0.0, 0, 60, 0.5, 'kg', 'Modeldeki 5,2 kg\'ın üstüne eklenir (batarya, faydalı yük)'),
+        P('payload.mass', 'Kütle', 0.0, 0, 60, 0.5, 'kg', 'Modeldeki 32 kg\'ın üstüne eklenir (faydalı yük)'),
         P('payload.x', 'Konum x', 0.0, -0.6, 0.7, 0.01, 'm', 'İleri artı'),
         P('payload.y', 'Konum y', 0.0, -0.4, 0.4, 0.01, 'm', 'Sola artı'),
         P('payload.z', 'Konum z', 0.0, -0.4, 0.5, 0.01, 'm', 'Yukarı artı'),
