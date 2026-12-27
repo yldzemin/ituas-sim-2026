@@ -134,6 +134,19 @@ def test_map_fits_every_course(qt, no_errors, course):
     view.close()
 
 
+def test_map_shows_the_gps_points(qt, page, simulation):
+    simulation(course=True)
+    page.follow()
+    qt.processEvents()
+    m = page.view.map
+    assert [name for *_, name in m.points] == ['GN1', 'GN2', 'GN3', 'GN4', 'GN5']
+    x, y, _ = m.points[0]
+    m.mouse = m._world(x, y) + QPointF(0, 15)                  # samandiradan uzak, noktanin yaninda
+    text = m._caption()
+    lat, lon = (float(text.split(word)[1].split(',')[0]) for word in ('enlem ', 'boylam '))
+    assert lat == pytest.approx(41.1018, abs=2e-4) and lon == pytest.approx(29.03136, abs=2e-4)
+
+
 def test_map_zooms_around_the_mouse_and_slides(qt, page, simulation):
     simulation(course=True)
     page.follow()

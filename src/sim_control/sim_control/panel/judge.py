@@ -10,6 +10,7 @@ from PyQt5.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel, QMessa
                              QStackedLayout, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ..config import SimulationConfig
+from ..geometry import gps
 from ..judge import BOAT as HULL
 from ..judge import DONE, VESSEL, called, outline
 from ..launcher import current_settings
@@ -34,7 +35,7 @@ def course_judge(config, folder=None):
         return None
     try:
         return referee(config, folder or os.path.join(get_package_share_directory('sim_files'), 'worlds'))
-    except (OSError, PackageNotFoundError):   # sim_files kurulu degil ya da eski
+    except (OSError, PackageNotFoundError, KeyError):          # sim_files kurulu degil ya da eski: colcon build gerekir
         return None
 
 
@@ -76,6 +77,9 @@ class CourseMap(Canvas):
         spots += [(*np.mean(ring[:-1], axis=0), math.dist(ring[0], ring[2]) / 2, name) for ring, name in self.solids]
         self.goal = next((spot[:3] for spot in spots if spot[-1] == self.judge.goal), None)    # x, y, yaricap
         places = [b[:2] for b in self.buoys] + [c for ring, _ in self.solids for c in ring]
+        shown = {spot.name for spot in self.judge.spots}      # hakemin aradigi noktalar zaten cizilir
+        self.points = [(p.x, p.y, name) for name, p in course.points.items() if name not in shown]
+        places += [self.axes.local(x, y) for x, y, _ in self.points]
         places += [self.axes.local(*p) for p in (*(spot.center for spot in self.judge.spots), (course.start.x, course.start.y))]
         self.low, self.high = np.min(places, axis=0), np.max(places, axis=0)
 
@@ -168,6 +172,12 @@ class CourseMap(Canvas):
                 g.drawEllipse(at, 6, 6)
 
     def _paint_names(self, g):
+        for x, y, name in self.points:        # yarismanin verdigi GPS noktalari; puani yoktur
+            at = self._world(x, y)
+            g.setPen(QPen(SERIES[2], 1.5))
+            g.setBrush(Qt.NoBrush)
+            g.drawPolygon(QPolygonF([at + QPointF(*d) for d in ((0, -5), (5, 0), (0, 5), (-5, 0))]))
+            self._word(g, at + QPointF(9, -9), name, TEXT)
         for spot in self.judge.spots:
             if not hasattr(spot, 'ring'):
                 self._word(g, self._world(*spot.center) + QPointF(10, -9), spot.name, FAINT)
@@ -267,7 +277,9 @@ class CourseMap(Canvas):
                   if QPolygonF([QPointF(*self._screen(*p)) for p in ring]).containsPoint(self.mouse, Qt.OddEvenFill))
         x, y = self._under(self.mouse)
         c, s = math.cos(self.axes.yaw), math.sin(self.axes.yaw)
-        return next(inside, None) or f'x {self.axes.x + c * x - s * y:.1f} m, y {self.axes.y + s * x + c * y:.1f} m'
+        east, north = self.axes.x + c * x - s * y, self.axes.y + s * x + c * y
+        lat, lon = gps(self.judge.course.earth, east, north)
+        return next(inside, None) or f'x {east:.1f} m, y {north:.1f} m     enlem {lat:.7f}, boylam {lon:.7f}'
 
 
 class Score(QTreeWidget):

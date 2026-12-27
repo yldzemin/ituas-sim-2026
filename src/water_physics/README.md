@@ -37,12 +37,13 @@ Sonuçlar kuramla ve bağımsız çözümlerle karşılaştırıldı. **Gerçek 
 
 Duran suda, dalgasız:
 
-| Tekne ağırlığı | Su çekimi | Toplam 20 N itkide hız | Toplam 60 N (tam gaz) itkide hız |
-|---|---|---|---|
-| 5,2 kg (modeldeki) | 5,4 cm | 1,8 m/s | 3,3 m/s |
-| 10 kg | 7,8 cm | 1,5 m/s | 2,9 m/s |
-| 20 kg | 11,7 cm | 1,3 m/s | 2,2 m/s |
-| 35 kg | 16,4 cm | 1,1 m/s | 1,8 m/s |
+| Motor başına itki | Hız |
+|---|---|
+| 10 N | 1,07 m/s |
+| 30 N | 1,76 m/s |
+| Tam gaz (75 N) | 2,91 m/s |
+
+Modeldeki 32 kg'lık teknenin değerleridir; su çekimi 15,5 cm. Olduğu yerde tam itkiyle saniyede 123° döner.
 
 ### Bilinen sınırlar
 
@@ -99,7 +100,7 @@ colcon test --packages-select water_physics
 colcon test-result --verbose
 ```
 
-Fizik çekirdeğini Gazebo olmadan sınar: yüzme dengesi, duvara itme, son hız, tam gazda devrilmeme, dalga yüksekliği, şamandıranın dengesi ve rastgele başlangıçlarda hesabın bozulmaması. Fizik kodunu değiştirdikten sonra çalıştırın.
+Fizik çekirdeğini Gazebo olmadan sınar: yüzme dengesi, duvara itme, son hız, tam gazda devrilmeme, motor arızası ve acil durdurma, dalga yüksekliği, şamandıranın dengesi ve zinciri ve rastgele başlangıçlarda hesabın bozulmaması. Fizik kodunu değiştirdikten sonra çalıştırın.
 
 ## VRX dosyaları
 

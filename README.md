@@ -87,7 +87,7 @@ Kapatmak için terminalde `Ctrl+C`.
 | `yaris_gunu` | Parkur, hafif meltem, küçük dalga, gerçekçi sensörler |
 | `ruzgarli_golet` | Parkur, 9 m/s sağanaklı rüzgâr |
 | `akintili` | Açık su, 0,5 m/s akıntı ve girdaplar |
-| `firtina` | Açık su, 35 cm dalga, 10 m/s rüzgâr. Teknenin devrilmeden dayanabildiği sınıra yakın |
+| `firtina` | Açık su, 35 cm dalga, 10 m/s rüzgâr |
 | `sisli` | Parkur, 30 m görüş mesafesi |
 | `yagmurlu` | Parkur, kuvvetli yağmur, lenste su damlaları |
 | `sensor_zorlu` | Parkur, durgun su, bütün sensörler çok kirli ve arızalı |
@@ -119,7 +119,8 @@ ros2 launch sim_files start_sim.launch.py course:=teknofest wave_height:=0.15 wi
 | `nvidia` | `auto` | Hibrit laptopta Gazebo NVIDIA kartında çalışsın mı (`auto` / `true` / `false`) |
 | `world` | `itu_golet.sdf` | Başka bir world dosyasının tam yolu |
 | `record` | `false` | `true`: bütün topicleri kaydeder. Kayıt panelin **Kayıtlar** sayfasında açılır |
-| `controller` | `false` | `ship_controller` node'unu başlatır (kontrolcü yazılana kadar `false` kalmalı) |
+| `controller` | `false` | `ship_controller` node'unu başlatır. Kontrolcü henüz yazılmadığı için `true` simülasyonu baştan durdurur |
+| `network` | `false` | `true`: aynı ağdaki başka bilgisayarlar da topicleri görür ve motorlara komut verebilir |
 
 Eksenler: x doğu, y kuzey, z yukarı. Yönler hep gidilen tarafı gösterir: 0° doğu, 90° kuzey.
 
@@ -147,7 +148,7 @@ ros2 launch sim_files start_sim.launch.py course:=misir task:=9.3 environment:=a
 |---|---|---|
 | **Mısır** (ICMTC) | Dört görev, aşağıda | Görevler 2026 kural kitabından (bölüm 9.2-9.5). Kitap çok az ölçü veriyor, gerisi şekillerinden tahmin |
 | **Norveç** (Njord Challenge) | Altı görev, aşağıda | 2027 yerleşimi 2027 başında yayınlanacak. Yerler 2025 el kitabından, şamandıraların boyu ve renkleri 2027 el kitabından |
-| **TEKNOFEST** | 74 şamandıra (12 engel, 3 hedef) ve iskele | 2025 modelinden. 2026 şartnamesinde sınır şamandıraları turuncu, engeller sarı ve ikisi de 30 cm çapında; burada sınır yeşil, çap 60 cm. GPS noktaları yok |
+| **TEKNOFEST** | 74 şamandıra (12 engel, 3 hedef), 5 GPS noktası ve iskele | Şamandıraların şekli, boyu ve rengi 2026 şartnamesinden. Yerleri 2025 modelinden; GPS noktaları şartnamedeki şeklin yerlerinde |
 
 | Görev | Norveç |
 |---|---|
@@ -165,10 +166,11 @@ ros2 launch sim_files start_sim.launch.py course:=misir task:=9.3 environment:=a
 | `9.5` | Dört gemiden kırmızı olanı bulma. Su jeti simülasyonda yok |
 
 - **Norveç görev numaraları** 2025 el kitabındandır. 2027'de `1` ve `2` tek görev oldu, engel tekne 2., yanaşma 3. görev. 4. görev bunların karışımı olacak ve yarışmada açıklanacak.
+- **TEKNOFEST yerleşimi** yarışmada değişebilir. **Yerleşim tohumu**'na bir sayı verince (`set:="world.course_seed=5"`) kapıların sayısı ve yeri, engeller ve hedeflerin sırası değişir; aynı sayı aynı parkuru verir.
 - **GPS noktaları** başlatınca `~/.ros/ituas/parkur_noktalari.yaml` dosyasına yazılır (enlem, boylam ve `/odom` konumu). Gölette göletin, açık suda yarışmanın yapıldığı yerin koordinatlarıdır.
 - **Engel tekne** 2,5 knot'la gider ve siz rotanızı değiştirmezseniz size çarpar. Tekneyi başlangıca geri getirince o da başa döner. Açısı ve yeri her başlatmada değişir; aynı karşılaşmayı tekrar denemek için **Rastgelelik tohumu**'na bir sayı verin.
 - **Mısır'ın çekme testinin** (9.1) parkuru yoktur. Levhalar ve gemiler yerinde sabit durur.
-- Kurallarda yazmayan, tahminle konan ölçüler: iskelenin ve etiketlerin yüksekliği, etiketlerin türü, engel teknenin şekli, ara noktalardaki küçük şamandıraların boyu; Mısır'da şamandıraların, levhaların ve gemilerin boyu ve araları.
+- Kurallarda yazmayan, tahminle konan ölçüler: iskelenin ve etiketlerin yüksekliği, etiketlerin türü, engel teknenin şekli, ara noktalardaki küçük şamandıraların boyu; Mısır'da şamandıraların, levhaların ve gemilerin boyu ve araları; TEKNOFEST'te şamandıraların ne kadar battığı ve bayrakların boyu.
 - Yeni yerleşim yayınlanınca yalnızca `src/sim_files/worlds/maps/` altındaki `misir/` ve `norvec/` dosyalarını değiştirmek yeter.
 
 Kaynaklar: [Njord 2027 el kitabı](https://njord.gitbook.io/2026), [Njord 2025 el kitabı](https://cdn.prod.website-files.com/5d2cc41999a6902b5b3973b6/6763efe11da628172f67506d_Team%20handbook%20NJORD%202025.pdf), ICMTC 2026 kural kitabı (ASVC, bölüm 9), [TEKNOFEST 2026 şartnamesi](https://cdn.teknofest.org/media/upload/userFormUpload/2026_%C4%B0nsans%C4%B1z_Deniz_Araci_%C5%9Eartnamesi_ENG_18_05__.._gfJNN.pdf) (sayfa 17-27).
@@ -196,8 +198,8 @@ ros2 run sim_files wasd
 
 | Tuş | İşlev |
 |---|---|
-| `W` / `S` | İleri / geri itkiyi 2 N değiştirir |
-| `A` / `D` | Sola / sağa dönüşü 1 N değiştirir |
+| `W` / `S` | İleri / geri itkiyi 5 N değiştirir |
+| `A` / `D` | Sola / sağa dönüşü 2,5 N değiştirir |
 | `C` | Dönüşü sıfırlar |
 | Boşluk | Motorları durdurur |
 | `Q` | Motorları durdurup çıkar |
@@ -208,18 +210,46 @@ Tuşu basılı tutmak gerekmez; ayarlanan itki yeni bir tuşa basılana kadar ko
 
 ```bash
 source install/setup.bash
-ros2 topic pub --once /model/boat/joint/left_prop_joint/cmd_thrust std_msgs/msg/Float64 "{data: 10.0}"
-ros2 topic pub --once /model/boat/joint/right_prop_joint/cmd_thrust std_msgs/msg/Float64 "{data: 10.0}"
+ros2 topic pub -r 10 /model/boat/joint/left_prop_joint/cmd_thrust std_msgs/msg/Float64 "{data: 10.0}" &
+ros2 topic pub -r 10 /model/boat/joint/right_prop_joint/cmd_thrust std_msgs/msg/Float64 "{data: 10.0}"
 ```
 
-Son verilen itki geçerli kalır; durdurmak için iki motora da `{data: 0.0}` gönderin. Sınır motor başına ±30 N'dur.
+Komut sürekli gönderilmelidir: 1 saniye kesilirse motorlar durur (**Motor ve yük → Komut kesilince dur**). Sınır motor başına ileri 75, geri 57 N'dur (CubeMars W30, 24 V).
 
-> **Devrilme:** Motorlar gövdenin epey altında olduğu için tam gazda kalkarken burun 20° kadar kalkar. Modeldeki tekne yalnızca 5,2 kg'dır ve bir şamandıraya 2 m/s ile çarpınca devrilir. Takım raporundaki 32 kg'lık tekneyi denemek için farkı ekleyin: `set:="payload.mass=26.8 payload.x=-0.04 payload.y=0 payload.z=-0.02"` (panelde **Motor ve yük → Ek yük**). Bu ağırlıkta tekne tam gazda (1,9 m/s) çarpınca da devrilmedi.
+> **Hız ve devrilme:** Tekne 32 kg'dır, tam gazda 2,9 m/s'ye çıkar. Dururken birden tam gaz verilirse burun bir an 34-38° kalkar; itkiyi 1-2 saniyede artırın. TEKNOFEST hedefine 1,7 m/s ile çarpınca en çok 25° yatar, 2,3 m/s ve üstünde devrilir.
+
+#### Örnek otonomi ve toplu deneme
+
+`otonom.py` GPS noktalarını izler, lidar ve kamerayla kapıların ortasını bulur, engelden kaçar ve seçilen renkteki hedefe değer. Panelde **Scripts**'ten ya da terminalden çalışır:
+
+```bash
+python3 src/sim_files/basic_scripts/otonom.py --hedef kirmizi --itki 20
+```
+
+Kendi kodunuzu tek bir koşuyla değil, farklı yerleşimlerde deneyin. Denemeler penceresiz çalışır, hakem puanlar:
+
+```bash
+ros2 run sim_control batch src/sim_files/basic_scripts/otonom.py -n 20 -j 2 --speed 2
+```
+
+`-j` aynı anda çalışan deneme sayısı, `--speed` gerçek zamanın kaç katı olduğu. Script `use_sim_time` parametresini dinlemelidir (rclpy'de kendiliğinden olur). Sonuçlar ve günlükler `~/.ros/ituas/toplu` altına yazılır.
+
+#### Arıza ve güvenlik denemeleri
+
+| Ne | Nasıl |
+|---|---|
+| Acil durdurma | Panelin üstündeki **Acil durdur** ya da `ros2 param set /disturbance fault.stop true` |
+| Duran motor, pervaneye dolanan ot | **Motor ve yük → Motor arızası**. Koşunun ortasında başlaması için **Başlama anı** |
+| Telsiz kopması | **Telsiz** sekmesi. `/ground_station/heartbeat` kesilir; Njord 60 saniye sonra teknenin durmasını ister |
+| Elle ve otonom sürüş | **Telsiz → Otonom mod**, `/ground_station/autonomous` topicinden yayınlanır |
+
+Telsiz ayarları motorlara karışmaz, kodunuzun bu topiclere uyması gerekir.
 
 | Topic | İçerik |
 |---|---|
 | `/odom` | Konum ve hız |
-| `/scan` | Lidar |
+| `/velodyne_points` | Lidar, 16 katman (VLP-16) |
+| `/scan` | Lidarın tek katmanı. Alçak şamandıraların üstünden geçebilir, algılama için `/velodyne_points` kullanın |
 | `/camera/image_raw`, `/camera/camera_info` | Kamera |
 | `/camera/depth/image_raw` | Derinlik kamerası. Varsayılan olarak kapalıdır; panelden ya da `set:="world.depth=true"` ile açılır |
 | `/imu/data` | IMU |

@@ -1,4 +1,4 @@
-aciklama: "Açık su, 35 cm dalga ve 10 m/s sağanaklı rüzgâr. 5 kg'lık teknenin devrilmeden dayanabildiği sınıra yakın"
+aciklama: "Açık su, 35 cm dalga ve 10 m/s sağanaklı rüzgâr"
 ayarlar:
   world.environment: acik_su
   water.depth: 15.0

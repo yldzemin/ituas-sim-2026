@@ -11,6 +11,7 @@ import math
 import os
 import signal
 import time
+from collections import deque
 
 import cv2
 import numpy as np
@@ -18,7 +19,7 @@ import rclpy
 import yaml
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.signals import SignalHandlerOptions
 from rclpy.utilities import remove_ros_args
 from scipy import ndimage
@@ -33,6 +34,10 @@ EARTH = 6378137.0
 COLORS = {'turuncu': ((7, 150, 90), (19, 255, 255)), 'sari': ((22, 150, 90), (35, 255, 255)),
           'kirmizi': ((0, 170, 80), (5, 255, 255)), 'koyu_yesil': ((55, 120, 40), (88, 255, 220)),
           'siyah': ((0, 0, 0), (180, 90, 45))}
+
+
+def stamp(message):
+    return message.header.stamp.sec + 1e-9 * message.header.stamp.nanosec
 
 
 class Buoy:
@@ -56,7 +61,8 @@ class BuoyMap:
         """points: dunya eksenli (n, 2), teknenin cevresinde. Yeni goruneni ekler, eskinin yerini duzeltir"""
         if not len(points):
             return []
-        cells = np.floor(points / self.CELL).astype(int)
+        cells = np.unique(np.floor(points / self.CELL).astype(int), axis=0)
+        points = (cells + 0.5) * self.CELL
         low = cells.min(0)
         grid = np.zeros(cells.max(0) - low + 1, bool)
         grid[tuple((cells - low).T)] = True
@@ -65,8 +71,8 @@ class BuoyMap:
         found, shore = [], []
         for k in np.unique(mine):
             group = points[mine == k]
-            middle, size = (group.min(0) + group.max(0)) / 2, np.ptp(group, axis=0).max()
-            if size > 1.3:
+            middle, size = (group.min(0) + group.max(0)) / 2, np.ptp(group, axis=0).max() + self.CELL
+            if size > 1.4:
                 shore.append(np.unique(np.floor(group / 0.5), axis=0) * 0.5)
                 continue
             old = min(self.buoys, key=lambda b: math.dist(b.at, middle), default=None)
@@ -87,7 +93,7 @@ class Pilot(Node):
     PERIOD = 0.1                              # s
     NEAR = 3.0                                # m, GPS noktasina bu kadar yaklasinca siradakine gecilir
     GATE = 7.5, 13.0                          # m, bir kapinin en az ve en cok genisligi
-    SIDE = 0.95                               # m, teknenin yarisi ve pay: engelin kenarina bundan fazla yaklasilmaz
+    SIDE = 1.1                                # m, teknenin yarisi ve pay: engelin kenarina bundan fazla yaklasilmaz
     SILENCE = 60.0                            # s
 
     def __init__(self, target, push):
@@ -96,14 +102,16 @@ class Pilot(Node):
         self.left, self.right = (self.create_publisher(Float64, MOTOR.format(s), 10) for s in ('left', 'right'))
         self.at = self.turning = self.rotation = None          # yer (m); donus hizi (rad/s); govde -> dunya
         self.yaw = self.height = self.forward = 0.0
+        self.past = deque(maxlen=100)         # (an, yer, yukseklik, donus): bulut gec gelse de o anki yer bilinsin
         self.shift = None                     # GPS'in yerel ekseni ile /odom arasindaki fark, m
         self.map, self.picture, self.focal = BuoyMap(), None, None
         self.route, self.step = self.read_route(), 0
         self.manual, self.heard, self.done = False, None, False
+        latest = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)            # yetisemezse eskisini atlar
         self.create_subscription(Odometry, '/odom', self.on_odom, 10)
         self.create_subscription(NavSatFix, '/gps/fix', self.on_gps, 10)
-        self.create_subscription(PointCloud2, '/velodyne_points', self.on_cloud, qos_profile_sensor_data)
-        self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
+        self.create_subscription(PointCloud2, '/velodyne_points', self.on_cloud, latest)
+        self.create_subscription(Image, '/camera/image_raw', self.on_image, latest)
         self.create_subscription(CameraInfo, '/camera/camera_info', self.on_info, qos_profile_sensor_data)
         self.create_subscription(Bool, '/ground_station/autonomous', self.on_mode, 10)
         self.create_subscription(Header, '/ground_station/heartbeat', self.on_heartbeat, 10)
@@ -131,6 +139,7 @@ class Pilot(Node):
                                   [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
                                   [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
         self.at, self.height = np.array([p.x, p.y]), p.z
+        self.past.append((stamp(message), self.at, self.height, self.rotation))
         self.yaw, self.turning = math.atan2(self.rotation[1, 0], self.rotation[0, 0]), message.twist.twist.angular.z
 
     def on_gps(self, message):
@@ -156,14 +165,16 @@ class Pilot(Node):
         return 1e-9 * self.get_clock().now().nanoseconds
 
     def on_cloud(self, message):
-        if self.at is None:
+        if not self.past:
             return
+        when = stamp(message)
+        _, at, height, rotation = min(self.past, key=lambda p: abs(p[0] - when))
         raw = np.frombuffer(message.data, np.uint8).reshape(-1, message.point_step)[:, :12]
         body = np.frombuffer(raw.tobytes(), np.float32).reshape(-1, 3) + LIDAR
-        world = body @ self.rotation.T        # yalpa ve yunuslama cikarilinca yukseklikler sudan olculur
-        away, high = np.hypot(world[:, 0], world[:, 1]), world[:, 2] + self.height
+        world = body @ rotation.T             # yalpa ve yunuslama cikarilinca yukseklikler sudan olculur
+        away, high = np.hypot(world[:, 0], world[:, 1]), world[:, 2] + height
         keep = (away > 1.0) & (away < BuoyMap.REACH) & (high > -0.1) & (high < 1.2)
-        for buoy in self.map.update(world[keep, :2] + self.at):
+        for buoy in self.map.update(world[keep, :2] + at):
             color = self.look(buoy)
             if color:
                 buoy.votes[color] = buoy.votes.get(color, 0) + 1
@@ -248,7 +259,8 @@ class Pilot(Node):
             self.done = not silent
             return
         away = math.dist(goal, self.at)
-        wanted, reach = math.atan2(*(goal - self.at)[::-1]), min(9.0, away)
+        # Kapinin ardina da bakilir: hemen arkasindaki engelden kacmak icin gec kalinmasin
+        wanted, reach = math.atan2(*(goal - self.at)[::-1]), min(9.0, away) if hasattr(self, 'chosen') else 9.0
         best = None
         for turn in np.radians(np.arange(-90, 91, 6)):
             free = self.clear(wanted + turn, reach)

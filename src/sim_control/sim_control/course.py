@@ -146,6 +146,7 @@ class Course:
         self.config = config
         self.data = self.read(os.path.join(folder, 'maps'))
         self.origin = tuple(self.data.get('origin', ITU))          # acik suda GPS'in gosterecegi yer
+        self.earth = environment.origin or self.origin          # dunya orijininin enlem ve boylami
         self.pose = self.place(environment)
         self.start = self.pose * Pose.degrees(*self.data.get('start', self.begin))
         self.points = {name: self.pose * Pose(*at) for name, at in self.data.get('points', {}).items()}

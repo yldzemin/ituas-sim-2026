@@ -82,14 +82,15 @@ def attempt(folder, script, limit):
         elif pilot is not None and not pilot.running:
             left = now if left is None else left
             if now - left > 5.0:              # script bitti, tekne durulsun
-                reason = 'Script bitti' if pilot.process.returncode == 0 else 'Script hata verdi'
+                code = pilot.process.returncode
+                reason = 'Script bitti' if code == 0 else f'Script hata verdi ({code})'
     for session in filter(None, (pilot, simulation)):
         session.stop()
         session.wait()
     monitor.close()
     result = judge.judge
     tables = [{'name': t.title, 'points': t.points, 'most': t.most, 'counts': t.counts} for t in result.tables()]
-    out = {'points': round(result.points, 1), 'most': result.most, 'time': round(result.elapsed, 1), 'hits': len(result.hits),
+    out = {'points': round(result.points, 1), 'most': result.most, 'time': round(result.elapsed, 1), 'hits': sum(e.text.startswith('Çarpma') for e in result.events),
            'upset': result.upset, 'result': reason or 'Durduruldu', 'wall': round(time.monotonic() - began, 1),
            'track': [[round(float(v), 2) for v in row[:4]] for row in result.track], 'tables': tables, 'events': [[round(e.time, 1), e.text] for e in result.events]}
     with open(os.path.join(folder, RESULT), 'w', encoding='utf-8') as f:
