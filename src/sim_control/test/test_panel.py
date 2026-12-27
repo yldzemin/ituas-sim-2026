@@ -43,6 +43,14 @@ def test_ticks_and_numbers_reach_the_config(panel):
     assert not panel.boxes['force.lift'].isChecked() and not panel.boxes['camera.drops.enabled'].isChecked()
 
 
+def test_emergency_stop_button_follows_the_setting(panel):
+    panel.kill_button.click()
+    assert panel.config['fault.stop'] is True and panel.pending['fault.stop'] is True
+    assert not panel.notice.isHidden() and 'Acil' in panel.notice.text()
+    panel._changed('fault.stop', False)
+    assert not panel.kill_button.isChecked() and panel.notice.isHidden()
+
+
 def test_courses_have_three_headings_and_one_tick(panel):
     page = next(p for p in panel.pages if p.section.title == 'Parkurlar')
     assert [box.title() for box in page.boxes] == ['Mısır', 'Norveç', 'TEKNOFEST']

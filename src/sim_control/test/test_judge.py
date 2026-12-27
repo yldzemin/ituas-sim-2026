@@ -103,10 +103,10 @@ def test_leaving_through_the_end_is_not_an_exit():
 def test_touches_close_in_time_are_one_collision():
     pilot = Pilot(Judge(None))
     for gap in (0.6, 1.5, 3.0):               # dalgada tekne degip degip ayrilir
-        pilot.hit('samandira_06_yesil', 0.3).wait(gap)
-    pilot.hit('samandira_06_yesil').hit('iskele')
+        pilot.hit('samandira_06_turuncu', 0.3).wait(gap)
+    pilot.hit('samandira_06_turuncu').hit('iskele')
     assert len(pilot.judge.hits) == 3
-    assert texts(pilot.judge, 'bad') == ['Çarpma: yeşil şamandıra 6'] * 2 + ['Çarpma: iskele']
+    assert texts(pilot.judge, 'bad') == ['Çarpma: turuncu şamandıra 6'] * 2 + ['Çarpma: iskele']
 
 
 def test_clock_starts_with_the_motors_and_stops_at_the_limit():
@@ -170,7 +170,7 @@ def test_teknofest_deductions():
     judge = judge_of(course=True, target='siyah')
     one, two = judge.one, judge.two
     pilot = Pilot(judge).go(*centers(one, 1, 2, 3))
-    pilot.hit('samandira_06_yesil').hit('samandira_01_yesil', 31.0)            # uzun temas iki carpmadir
+    pilot.hit('samandira_06_turuncu').hit('samandira_01_turuncu', 31.0)            # uzun temas iki carpmadir
     side = np.array(centers(one, 3)[0]) + 8.0 * np.array((-math.sin(judge.course.pose.yaw), math.cos(judge.course.pose.yaw)))
     pilot.go(tuple(side), centers(one, 3)[0])
     marks = score(judge)
@@ -391,7 +391,7 @@ def test_referee_opens_a_new_attempt_after_a_reset():
     ref.feed(12.0, '/joint_states', spinning)
     ref.feed(13.0, '/raw/odom', odometry(3.0, start.x + 30.5, start.y))
     assert ref.judge.elapsed == pytest.approx(1.0) and not ref.judge.felt
-    touch = Bag(header=Bag(stamp=Bag(sec=3, nanosec=0)), contacts=[Bag(collision2=Bag(name='samandira_06_yesil'))])
+    touch = Bag(header=Bag(stamp=Bag(sec=3, nanosec=0)), contacts=[Bag(collision2=Bag(name='samandira_06_turuncu'))])
     ref.feed(13.5, '/raw/contacts', touch)
     assert ref.judge.felt and len(ref.judge.hits) == 1 and ref.judge.events[-1].at == 13.5
     ref.feed(20.0, '/raw/odom', odometry(0.0, start.x, start.y))               # dunya basa alindi

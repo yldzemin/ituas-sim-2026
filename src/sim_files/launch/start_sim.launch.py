@@ -12,6 +12,7 @@ Ornekler:
   ros2 launch sim_files start_sim.launch.py set:="force.lift=false lidar.noise.enabled=true"
   ros2 launch sim_files start_sim.launch.py gui:=false                        penceresiz
   ros2 launch sim_files start_sim.launch.py record:=true                      butun topicleri kaydet (panel: Kayitlar)
+  ros2 launch sim_files start_sim.launch.py network:=true                     topicler agdaki baska bilgisayarlardan da gorunsun
   ros2 launch sim_files start_sim.launch.py nvidia:=false     (hibrit laptopta dahili GPU'yu kullan)
 Calisirken: panel ya da  ros2 param set /disturbance waves.height 0.3,  ros2 param set /sensors lidar.noise.enabled true
 """
@@ -34,7 +35,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-POINTS = os.path.expanduser('~/.ros/ituas/parkur_noktalari.yaml')
+POINTS = os.path.join(os.environ.get('ITUAS_FOLDER') or os.path.expanduser('~/.ros/ituas'), 'parkur_noktalari.yaml')
 # Kisa argumanlar -> ayar anahtarlari (tamami: sim_control/catalog.py)
 SHORTCUTS = {
     'gui': 'world.window',
@@ -149,6 +150,29 @@ def transport_env(share):
     return {} if any(os.environ.get(n) for n in names) else {names[0]: os.path.join(share, 'config', 'fastdds.xml')}
 
 
+def network_env(context):
+    """ROS yalnizca bu bilgisayarda gorunur: ayni agda iki kisi simulasyon acinca motor komutlari karismasin.
+    (Gazebo'nun kendi agi zaten bilgisayar ve kullanici adina gore ayridir)"""
+    name = 'ROS_AUTOMATIC_DISCOVERY_RANGE'
+    if LaunchConfiguration('network').perform(context).strip().lower() in ('true', '1', 'yes', 'on') or os.environ.get(name):
+        return {}
+    return {name: 'LOCALHOST'}
+
+
+def ship_controller(context, share):
+    """Kontrolcu istenmisse dugumu; derlenmemisse hicbir sey acilmadan soyler"""
+    if LaunchConfiguration('controller').perform(context).strip().lower() not in ('true', '1', 'yes', 'on'):
+        return []
+    program = os.path.join(get_package_prefix('sim_files'), 'lib', 'sim_files', 'ship_controller')
+    if not os.path.exists(program):
+        raise RuntimeError('ship_controller derlenmemis: src/sim_files/src/main.cpp bos. Kodu yazip colcon build yapin '
+                           'ya da controller:=true yazmadan baslatin.')
+    settings = os.path.join(share, 'config', 'ship.yaml')
+    files = [settings] if os.path.getsize(settings) else []    # bos parametre dosyasi dugumu acilirken kapatir
+    return [Node(package='sim_files', executable='ship_controller', output='screen',
+                 parameters=[*files, {'use_sim_time': True}])]
+
+
 def launch_gazebo(context, world_file, gui):
     gpu_env = nvidia_offload_env(LaunchConfiguration('nvidia').perform(context))
     actions = [SetEnvironmentVariable(k, v) for k, v in gpu_env.items()]
@@ -203,9 +227,10 @@ def make_bridge(config, course):
 
 
 def start(context, *args, **kwargs):
-    from sim_control.launcher import running_settings
+    from sim_control.launcher import neighbour, running_settings
     from sim_control.world import RobotBuilder, WorldBuilder
     share = get_package_share_directory('sim_files')
+    controller = ship_controller(context, share)
     try:
         config = load_config(context)
         base = LaunchConfiguration('world').perform(context)
@@ -217,7 +242,10 @@ def start(context, *args, **kwargs):
     at = world.start
     sim_time = {'use_sim_time': True}
 
-    actions = [SetEnvironmentVariable(k, v) for k, v in transport_env(share).items()]
+    actions = [SetEnvironmentVariable(k, v) for k, v in {**transport_env(share), **network_env(context)}.items()]
+    if neighbour():
+        actions.append(LogInfo(msg='UYARI: bu bilgisayarda baska bir simulasyon da acik; ikisinin mesajlari karisir. '
+                                   'Birini kapatin ya da ayri ROS_DOMAIN_ID ve GZ_PARTITION verin.'))
     actions += [LogInfo(msg='UYARI: ' + w) for w in world.warnings]
     points = world.points()
     remove([POINTS])                          # onceki parkurunkiler kalmasin
@@ -248,7 +276,7 @@ def start(context, *args, **kwargs):
     if gui:
         actions.append(Node(package='sim_control', executable='gui_camera', output='screen',
                             arguments=[str(at.x), str(at.y), str(at.yaw)]))
-    return actions
+    return actions + controller
 
 
 def generate_launch_description():
@@ -272,6 +300,7 @@ def generate_launch_description():
         option('world', 'temel world dosyasi', os.path.join(pkg_share, 'worlds', 'itu_golet.sdf')),
         option('controller', 'ship_controller node\'unu baslat', 'false'),
         option('record', 'butun topicleri ~/.ros/ituas/kayitlar altina kaydet', 'false'),
+        option('network', 'true: ayni agdaki baska bilgisayarlar da topicleri gorur', 'false'),
         option('nvidia', 'auto/true/false: hibrit laptopta Gazebo NVIDIA kartinda calissin mi', 'auto'),
         # Bos birakilan asagidaki argumanlar config'teki degeri degistirmez
         option('gui', 'false: Gazebo penceresi acilmaz'),
@@ -305,9 +334,4 @@ def generate_launch_description():
     recorder = Node(package='sim_control', executable='record', output='screen',
                     condition=IfCondition(LaunchConfiguration('record')))
 
-    ship_controller = Node(
-        package='sim_files', executable='ship_controller', output='screen',
-        parameters=[os.path.join(pkg_share, 'config', 'ship.yaml'), {'use_sim_time': True}],
-        condition=IfCondition(LaunchConfiguration('controller')))
-
-    return LaunchDescription(args + env + [OpaqueFunction(function=start), panel, recorder, ship_controller])
+    return LaunchDescription(args + env + [OpaqueFunction(function=start), panel, recorder])

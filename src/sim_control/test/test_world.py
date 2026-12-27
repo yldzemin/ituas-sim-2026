@@ -11,7 +11,7 @@ import yaml
 from conftest import SOURCES
 from sim_control.catalog import CATALOG
 from sim_control.config import SimulationConfig
-from sim_control.course import IcmtcBuoy, Njord, NjordBuoy
+from sim_control.course import IcmtcBuoy, Njord, NjordBuoy, Teknofest
 from sim_control.geometry import gps
 from sim_control.meshes import read_obj
 from sim_control.sdf import Pose
@@ -112,6 +112,37 @@ def test_course_fits_the_pond_and_starts_clear(values, shore):
     assert np.hypot(*(solid - start).T).min() > 1.5            # tekne bir seyin icinde baslamaz
     masses = [float(e.text) for name, m in models.items() if name.startswith('samandira_') for e in m.iter('mass')]
     assert all(m > 0.5 for m in masses)
+
+
+@pytest.mark.parametrize('seed', [0, 1, 2, 3, 17, 404, 9999])
+def test_teknofest_layouts_are_fair(seed, shore):
+    """Tohumla uretilen her yerlesim golete sigar, kapilari gecilebilir ve hakemle uyumludur"""
+    builder, models = built(course=True, course_seed=seed)
+    course = builder.course
+    at = {n: (b['x'], b['y'], b['color']) for n, b in enumerate(course.data['buoys'])}
+    assert sorted(c for *_, c in at.values() if c in course.TARGETS) == sorted(course.TARGETS)
+    border = {n for n, b in at.items() if b[2] == 'turuncu'}
+    first, second = (stage['gates'] for stage in course.plan['stages'])
+    assert border == {n for s in course.plan['stages'] for side in ('left', 'right') for n in s[side]} and len(second) >= 10
+    for left, right in first + second:
+        assert at[left][1] > at[right][1] and 8.0 <= np.hypot(at[left][0] - at[right][0], at[left][1] - at[right][1]) <= 12.5
+    places_ = np.array([b[:2] for b in at.values()])
+    gaps = np.hypot(*(places_[:, None] - places_[None]).transpose(2, 0, 1)) + 99 * np.eye(len(places_))
+    assert gaps.min() >= 1.5
+    assert list(builder.points()) == ['GN1', 'GN2', 'GN3', 'GN4', 'GN5']
+    solid = np.concatenate([places(models, 'samandira_'), places(models, 'iskele')])
+    assert min(np.hypot(*(shore - p).T).min() for p in solid) > 9.0
+    if seed:
+        assert course.data == built(course=True, course_seed=seed)[0].course.data != built(course=True)[0].course.data
+
+
+@pytest.mark.parametrize('kind, wide, high', [('turuncu', 0.30, 0.50), ('sari', 0.30, 0.50), ('kirmizi', 0.64, 0.95)])
+def test_teknofest_buoys_have_the_sizes_in_the_rules(kind, wide, high):
+    buoy = Teknofest.kinds[kind]
+    assert 2 * buoy.radius == pytest.approx(wide) and buoy.profile[-1][0] - buoy.profile[0][0] == pytest.approx(high)
+    v = read_obj(os.path.join(FILES, 'worlds', 'models', 'samandira', 'meshes', buoy.mesh + '.obj'))[:, :3]
+    body = v[v[:, 2] <= buoy.profile[-1][0] + 1e-6]
+    assert 2 * np.hypot(body[:, 0], body[:, 1]).max() == pytest.approx(wide, rel=0.01)
 
 
 @pytest.mark.parametrize('task, count, wide, apart', [('9.2', 2, (1.5, 3.0), (6.0, 15.0)), ('9.3', 12, (2.0, 3.0), (1.0, 3.0))])
@@ -223,7 +254,8 @@ def test_points_have_coordinates():
     assert points['3']['enlem'] == pytest.approx(41.1, abs=0.01) and points['4']['enlem'] > points['3']['enlem']
     far, _ = built(course_norway=True, norway_task='2', environment='acik_su')
     assert far.points()['3']['enlem'] == pytest.approx(63.44, abs=0.01)
-    assert built()[0].points() == {} and built(course=True)[0].points() == {}
+    assert built()[0].points() == {}
+    assert list(built(course=True)[0].points()) == ['GN1', 'GN2', 'GN3', 'GN4', 'GN5']
 
 
 def test_gps_matches_gazebo():

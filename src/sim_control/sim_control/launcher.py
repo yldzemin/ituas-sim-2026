@@ -7,9 +7,10 @@ import subprocess
 import sys
 import time
 
-FOLDER = os.path.expanduser('~/.ros/ituas')
+FOLDER = os.environ.get('ITUAS_FOLDER') or os.path.expanduser('~/.ros/ituas')               # toplu denemede ayri klasor
 LAST_CONFIG = os.path.join(FOLDER, 'son_ayarlar.yaml')
 LOG = os.path.join(FOLDER, 'simulasyon.log')
+OLD_LOGS = 'gunlukler', 20                    # onceki gunluklerin LOG yanindaki klasoru; en cok kaci saklanir
 RECORDINGS = os.path.join(FOLDER, 'kayitlar')
 SETTINGS = 'ayarlar.yaml'                     # kayit klasorunde, simulasyonun ayarlari
 
@@ -21,15 +22,47 @@ def running_settings(pid):
 
 def current_settings():
     """Calisan simulasyonun ayar dosyasi, yoksa None. Birden coksa en son acilan"""
-    alive = []
+    alive = [(os.path.getmtime(path), path) for path in _launches().values()]
+    return max(alive)[1] if alive else None
+
+
+def _launches():
+    """Acik simulasyonlar: {surec numarasi: ayar dosyasi}"""
+    alive = {}
     for path in glob.glob(running_settings('*')):
+        pid = int(path.rpartition('_')[2][:-5])
         try:
-            with open(f'/proc/{path.rpartition("_")[2][:-5]}/cmdline', 'rb') as f:
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
                 if b'launch' in f.read():
-                    alive.append((os.path.getmtime(path), path))
+                    alive[pid] = path
         except OSError:                       # simulasyon zorla kapatilmis, dosyasi geride kalmis
             pass
-    return max(alive)[1] if alive else None
+    return alive
+
+
+def neighbour():
+    """Ayni ROS ve Gazebo aginda acik baska bir simulasyon var mi"""
+    names = b'ROS_DOMAIN_ID', b'GZ_PARTITION'
+    mine = [os.environb.get(n, b'') for n in names]
+    for pid in _launches():
+        try:
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                theirs = dict(line.partition(b'=')[::2] for line in f.read().split(b'\0'))
+        except OSError:                       # baskasinin ya da tam bu sirada kapandi
+            continue
+        if pid != os.getpid() and [theirs.get(n, b'') for n in names] == mine:
+            return True
+    return False
+
+
+def keep_log():
+    """Son gunlugu yeni baslatma silmesin diye tarihiyle saklar"""
+    folder, count = os.path.join(os.path.dirname(LOG), OLD_LOGS[0]), OLD_LOGS[1]
+    if os.path.exists(LOG) and os.path.getsize(LOG):
+        os.makedirs(folder, exist_ok=True)
+        os.replace(LOG, os.path.join(folder, time.strftime('%Y-%m-%d_%H-%M-%S.log', time.localtime(os.path.getmtime(LOG)))))
+        for name in sorted(n for n in os.listdir(folder) if n.endswith('.log'))[:-count]:
+            os.remove(os.path.join(folder, name))
 
 
 def copy_settings(folder):
@@ -112,6 +145,7 @@ class SimulationProcess(Session):
 
     def start(self, config):
         config.save(LAST_CONFIG, 'Panelden en son başlatılan simülasyon')
+        keep_log()
         with open(LOG, 'w') as log:
             # Kendi oturumunda calisir: panel kapansa da simulasyon istenirse acik kalabilir
             self._begin(subprocess.Popen([*self.COMMAND, 'config:=' + LAST_CONFIG], stdout=log,

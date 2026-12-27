@@ -217,7 +217,7 @@ class Table:
 
 
 # ---------------------------------------------------------------- hakem
-COLORS = {'yesil': 'yeşil', 'sari': 'sarı', 'kirmizi': 'kırmızı', 'siyah': 'siyah', 'koyu_yesil': 'yeşil', 'dogu': 'doğu',
+COLORS = {'yesil': 'yeşil', 'turuncu': 'turuncu', 'sari': 'sarı', 'kirmizi': 'kırmızı', 'siyah': 'siyah', 'koyu_yesil': 'yeşil', 'dogu': 'doğu',
           'bati': 'batı', 'kuzey': 'kuzey', 'guney': 'güney', 'nokta': 'küçük'}
 SIGNS = {'kirmizi_hilal': 'kırmızı hilal', 'kirmizi_yildiz': 'kırmızı yıldız', 'yesil_carpi': 'yeşil çarpı',
          'siyah_carpi': 'siyah çarpı'}

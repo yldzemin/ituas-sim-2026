@@ -216,6 +216,26 @@ TEST_F(Boat, HicbirBaslangictaPatlamaz)
   }
 }
 
+TEST_F(Boat, ArizaliMotorTekneyiDondururAcilDurdurmaKeser)
+{
+  auto s = boat();
+  const auto push = [&](double _seconds) {
+    for (Thruster &t : s.model.thrusters)
+      t.command(20.0);
+    s.run(_seconds);
+  };
+  ASSERT_TRUE(s.env.set("fault.left", 0.0) && s.env.set("fault.after", 3.0));
+  push(2.0);
+  EXPECT_NEAR(s.model.thrusters[0].thrust(), s.model.thrusters[1].thrust(), 1.0);     // ariza henuz baslamadi
+  push(3.0);
+  EXPECT_NEAR(s.model.thrusters[0].thrust(), 0.0, 1.0);
+  EXPECT_GT(s.model.thrusters[1].thrust(), 10.0);
+  EXPECT_GT(s.body.angular.z(), 0.1);                      // sag motor tekneyi sola dondurur
+  s.env.set("fault.stop", 1.0);
+  push(2.0);
+  EXPECT_NEAR(s.model.thrusters[1].thrust(), 0.0, 0.5);
+}
+
 TEST(Sea, IstenenYukseklikteDalgaUretir)
 {
   Environment env;
@@ -253,6 +273,32 @@ TEST(Buoy, SuCizgisindeYuzerVeDogrulur)
   s.run(60.0);
   EXPECT_NEAR(s.body.position.z(), 0.0, 0.01);
   EXPECT_LT(s.tilt(), 2.0);
+}
+
+/// Dibinde agirlik olan, zincirli bir silindir (TEKNOFEST hedefi): 0,32 m yaricap, 0,95 m boy, 0,3 m su cekimi
+TEST(Buoy, ZincirinAgirligiTasinirVeSilindirFirtinadaDevrilmez)
+{
+  BuoyModel::Config c;
+  for (double z : {-0.3, 0.0, 0.65})
+    c.profile.push_back({z, 0.32});
+  c.chainWeight = 100.0;
+  MassProperties m;
+  m.mass = 0.3 * kPi * 0.32 * 0.32 * 1000.0 - c.chainWeight / 9.8;
+  m.com.z() = -0.12;
+  m.inertia = Eigen::Vector3d(0.08, 0.08, 0.045).asDiagonal() * m.mass;
+  Simulation<BuoyModel> calm(BuoyModel(c, m), m, 0.0), storm(BuoyModel(c, m), m, 0.0);
+  calm.run(30.0);
+  EXPECT_NEAR(calm.body.position.z(), 0.0, 0.01);          // zincir sayilmasa 3 cm yukarida yuzerdi
+  EXPECT_LT(calm.tilt(), 1.0);
+  ASSERT_TRUE(storm.env.set("waves.height", 0.5) && storm.env.set("waves.period", 3.0) && storm.env.set("wind.speed", 12.0));
+  double worst = 0.0;
+  for (int i = 0; i < 120; ++i)
+  {
+    storm.run(0.5);
+    worst = std::max(worst, storm.tilt());
+  }
+  EXPECT_TRUE(storm.finite());
+  EXPECT_LT(worst, 60.0);
 }
 
 /// Hedef dumduz giderken iki teknenin en yakin gectigi mesafe. _speed: hedefin hizi, _late: engel tekne kalktiktan

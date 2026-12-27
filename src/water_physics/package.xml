@@ -5,7 +5,7 @@
   <description>ITUAS su fizigi: kaldirma, dalga, akinti, ruzgar, su direnci, pervane ve samandira eklentileri;
     ayarlari calisirken degistiren node; govde agi ve carpisma kutusu ureticileri.</description>
 
-  <maintainer email="mehmet@example.com">Mehmet</maintainer>
+  <maintainer email="yldzemin@users.noreply.github.com">Mehmet</maintainer>
   <!-- src/ ve models/coast_waves VRX'ten alinmistir (Apache-2.0) -->
   <license>Apache-2.0</license>
 

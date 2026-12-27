@@ -103,4 +103,4 @@ Fizik çekirdeğini Gazebo olmadan sınar: yüzme dengesi, duvara itme, son hız
 
 ## VRX dosyaları
 
-`src/` klasörünün kökündeki dosyalar (`Wavefield`, `PolyhedraBuoyancyDrag`, `PolyhedronVolume`, `ShapeVolume`, `USVWind`, `WaveVisual`) ve `models/coast_waves`, https://github.com/osrf/vrx adresinden (jazzy dalı, commit 7609d1bd) değiştirilmeden alınmıştır ve Apache License 2.0 ile lisanslıdır (bkz. LICENSE). Simülasyon artık bunları kullanmıyor; bu eklentileri çağıran eski world dosyaları çalışsın diye derlenmeye devam ediyorlar.
+`models/ituas_water/materials/textures` içindeki iki doku, https://github.com/osrf/vrx adresinden (jazzy dalı, commit 7609d1bd) alınmıştır ve Apache License 2.0 ile lisanslıdır (bkz. LICENSE). VRX'in eski dalga ve rüzgâr eklentileri kullanılmadığı için kaldırıldı; gerekirse git geçmişinde (`21f2a3f`) duruyorlar.

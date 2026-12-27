@@ -31,12 +31,14 @@ def test_nothing_is_left_behind(tmp_path, monkeypatch, extra):
     monkeypatch.setattr(launcher.SimulationProcess, 'PATIENCE', 1.0)
     monkeypatch.setattr(launcher.SimulationProcess, 'COMMAND', (sys.executable, '-c', STUBBORN.format(extra)))
     simulation = launcher.SimulationProcess()
+    (tmp_path / 'a.log').write_text('onceki')
     simulation.start(SimulationConfig())
     end = time.monotonic() + 10
     while 'hazir' not in simulation.log_tail() and time.monotonic() < end:
         time.sleep(0.05)
     sid = simulation.process.pid
     assert simulation.running and len(alive(sid)) == 2 and os.path.exists(launcher.LAST_CONFIG)
+    assert [p.read_text() for p in (tmp_path / 'gunlukler').iterdir()] == ['onceki']
     simulation.stop()
     simulation.wait()
     time.sleep(0.2)

@@ -6,7 +6,7 @@
     tikleyerek secmeye, script calistirmaya, topicleri ve 3B sahneyi izlemeye, kaydetmeye yarayan panel; world olusturucu;
     sensor bozucu node.</description>
 
-  <maintainer email="mehmet@example.com">Mehmet</maintainer>
+  <maintainer email="yldzemin@users.noreply.github.com">Mehmet</maintainer>
   <license>MIT</license>
 
   <exec_depend>rclpy</exec_depend>

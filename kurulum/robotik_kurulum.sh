@@ -6,6 +6,7 @@
 #
 #  Kullanım:  bash robotik_kurulum.sh            # standart kurulum
 #             bash robotik_kurulum.sh --nvidia   # + önerilen NVIDIA sürücüsü
+#             bash robotik_kurulum.sh --guncelle # + bilgisayardaki bütün paketleri günceller
 #
 #  Script tekrar çalıştırılabilir; kurulu olanları atlar.
 # =====================================================================
@@ -48,10 +49,12 @@ WORKSPACE="$HOME/ros2_ws"
 # ---------------------------------------------------------------------
 
 NVIDIA=0
+GUNCELLE=0
 for a in "$@"; do
   case "$a" in
     --nvidia) NVIDIA=1 ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    --guncelle) GUNCELLE=1 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "Bilinmeyen seçenek: $a  (yardım: --help)"; exit 1 ;;
   esac
 done
@@ -106,8 +109,12 @@ fi
 # ---------------- 3. Sistem güncelleme -------------------------------
 adim "3/8 Paket listesi ve sistem güncellemesi"
 sudo apt-get update
-sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y   # ROS dokümanı kurulumdan önce önerir
-ok "Sistem güncel"
+if [ "$GUNCELLE" -eq 1 ]; then
+  sudo DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
+  ok "Sistem güncel"
+else   # ROS dokümanı kurulumdan önce önerir, ama ilgisiz programları da değiştirir: kararı kullanıcı versin
+  uyar "Kurulu paketler güncellenmedi. Kurulum paket çakışmasıyla durursa: --guncelle ile tekrar çalıştır."
+fi
 
 # ---------------- 4. Sistem kütüphaneleri ----------------------------
 adim "4/8 Görüntü işleme, PCL, KDL, GStreamer ve geliştirme araçları"

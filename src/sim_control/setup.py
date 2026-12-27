@@ -17,13 +17,14 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='Mehmet',
-    maintainer_email='mehmet@example.com',
+    maintainer_email='yldzemin@users.noreply.github.com',
     description='ITUAS simulasyon kontrol paneli, world olusturucu ve sensor bozucu node',
     license='MIT',
     tests_require=['pytest'],             # colcon test bununla pytest'i secer
     entry_points={
         'console_scripts': [
             'panel = sim_control.panel.app:main',
+            'batch = sim_control.batch:main',
             'record = sim_control.recorder:main',
             'sensor_node = sim_control.sensors.node:main',
             'gui_camera = sim_control.gui_camera:main',

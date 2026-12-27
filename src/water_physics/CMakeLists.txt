@@ -3,9 +3,7 @@ project(water_physics)
 
 # ITUAS su fizigi paketi.
 # src/hydro: fizik cekirdegi (Gazebo'dan bagimsiz), src/gazebo: Gazebo eklentileri, models/ituas_water: gorsel.
-# src/*.cc ve models/coast_waves, VRX projesinden (https://github.com/osrf/vrx, jazzy dali,
-# Apache-2.0, bkz. LICENSE ve README.md) degistirilmeden alinmistir.
-# Hedef tanimlari vrx_gz/CMakeLists.txt ile aynidir; yalnizca su fizigi icin gerekenler derlenir.
+# ituas_water/materials/textures VRX projesindendir (Apache-2.0, bkz. LICENSE ve README.md).
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,14 +22,9 @@ find_package(gz-plugin2 REQUIRED COMPONENTS loader register)
 set(GZ_PLUGIN_VER ${gz-plugin2_VERSION_MAJOR})
 find_package(gz-rendering8 REQUIRED)
 set(GZ_RENDERING_VER ${gz-rendering8_VERSION_MAJOR})
-find_package(gz-sensors8 REQUIRED)
-set(GZ_SENSORS_VER ${gz-sensors8_VERSION_MAJOR})
-find_package(gz-utils2 REQUIRED)
-set(GZ_UTILS_VER ${gz-utils2_VERSION_MAJOR})
-find_package(sdformat14 REQUIRED)
 find_package(Eigen3 REQUIRED)
 
-# Eklentiler birbirini (libWaves.so) ayni klasorde bulsun
+# Eklentiler ItuasHydro kutuphanesini ayni klasorde bulsun
 set(CMAKE_INSTALL_RPATH "$ORIGIN")
 
 # Workspace source edilince GZ_SIM_SYSTEM_PLUGIN_PATH, GZ_SIM_RESOURCE_PATH, LD_LIBRARY_PATH ayarlanir
@@ -71,46 +64,7 @@ foreach(PLUGIN ItuasWaterWorld ItuasBoatHydro ItuasBuoy ItuasVessel ItuasTouch I
   )
 endforeach()
 
-# ---------------------------------------------------------------- VRX: dalga alani (ortak kutuphane)
-add_library(Waves SHARED
-  src/Wavefield.cc
-)
-target_link_libraries(Waves PUBLIC
-  gz-common${GZ_COMMON_VER}::gz-common${GZ_COMMON_VER}
-  gz-sim${GZ_SIM_VER}::core
-  gz-math${GZ_MATH_VER}
-  Eigen3::Eigen
-)
-
-# ---------------------------------------------------------------- Dalgali kaldirma kuvveti
-add_library(PolyhedraBuoyancyDrag SHARED
-  src/PolyhedraBuoyancyDrag.cc
-  src/PolyhedronVolume.cc
-  src/ShapeVolume.cc
-)
-target_link_libraries(PolyhedraBuoyancyDrag PUBLIC
-  gz-common${GZ_COMMON_VER}::gz-common${GZ_COMMON_VER}
-  gz-sim${GZ_SIM_VER}::core
-  gz-math${GZ_MATH_VER}
-  Waves
-)
-
-# ---------------------------------------------------------------- Ruzgar + dalga gorseli
-foreach(PLUGIN USVWind WaveVisual)
-  add_library(${PLUGIN} SHARED src/${PLUGIN}.cc)
-  target_link_libraries(${PLUGIN} PUBLIC
-    gz-sim${GZ_SIM_VER}::core
-    gz-plugin${GZ_PLUGIN_VER}::gz-plugin${GZ_PLUGIN_VER}
-    gz-rendering${GZ_RENDERING_VER}::gz-rendering${GZ_RENDERING_VER}
-    gz-sensors${GZ_SENSORS_VER}::gz-sensors${GZ_SENSORS_VER}
-    gz-utils${GZ_UTILS_VER}::gz-utils${GZ_UTILS_VER}
-    Waves
-    Eigen3::Eigen
-  )
-endforeach()
-
 install(TARGETS ItuasHydro ItuasWaterWorld ItuasBoatHydro ItuasBuoy ItuasVessel ItuasTouch ItuasWaterSurface
-  Waves PolyhedraBuoyancyDrag USVWind WaveVisual
   DESTINATION lib)
 
 # ---------------------------------------------------------------- Modeller ve araclar

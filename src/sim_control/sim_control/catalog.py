@@ -27,13 +27,15 @@ WORLD = Section('Ortam', (
         P('world.trees', 'Ağaç ve binalar', True, hint='Yavaş bilgisayarda kapatın'),
         P('world.buoys_float', 'Şamandıralar yüzsün', True,
           hint='Açık: dalgayla oynar, çarpınca itilir. Kapalı: yerinden kımıldamaz'),
+        P('world.speed', 'Hız', 1.0, 0, 20, 0.5, '×', '1: gerçek zaman. 0: bilgisayarın yettiği kadar hızlı (toplu deneme için)'),
         P('world.window', 'Gazebo penceresi', True, hint='Kapalıyken daha hızlı çalışır; sensörler yine yayınlanır'),
         P('world.sun_elevation', 'Güneş yüksekliği', 60.0, 3, 90, 1, '°', 'Alçak güneş kamerada parlama yapar'),
         P('world.sun_azimuth', 'Güneşin yönü', -11.0, -180, 180, 1, '°', '0° = +x tarafında'),
     )),
     Group('Tekne', (
         P('world.boat', 'Model', 'ship', choices=(
-            ('ship', '2026 teknesi (32 kg, 2 × W30)'), ('boat_2025', '2025 modeli (2,4 m, 99 kg)'))),
+            ('ship', '2026 teknesi (32 kg, 2 × W30)'), ('boat_2025', '2025 modeli (2,4 m, 99 kg)')),
+          hint='2025 modeli gerçek tekneden çok büyük ve ağır; yalnızca eski kodu denemek için'),
         P('world.friction', 'Temas sürtünmesi', 0.3, 0, 1.5, 0.05,
           hint='Gövdenin şamandıra, iskele ve kıyıya sürtünmesi. Islak plastik 0.2-0.4, lastik takoz 0.8'),
     )),
@@ -81,9 +83,12 @@ COURSES = Section('Parkurlar', (
     Group('TEKNOFEST', (
         P('world.target', 'Hedef rengi', 'kirmizi', choices=(('kirmizi', 'Kırmızı'), ('koyu_yesil', 'Yeşil'), ('siyah', 'Siyah')),
           hint='3. parkurda değilecek hedef. Yarışmada alana girince söylenir; burada yalnızca hakem kullanır'),
+        P('world.course_seed', 'Yerleşim tohumu', 0, 0, 9999, 1,
+          hint='0: 2025 yerleşimi. Başka sayı: kapıların sayısı ve yeri, engeller ve hedeflerin sırası değişir. '
+               'Şartname yerleşimin yarışma alanına göre değişeceğini yazıyor'),
         P('world.buoy_mass', 'Şamandıra kütlesi', 0.0, 0, 120, 1, 'kg',
-          '0: çizimdeki su çizgisinde yüzecek kütle (yaklaşık 77 kg)'),
-    ), 'world.course', False, '74 şamandıra, 12 engel, 3 hedef ve iskele'),
+          '0: su çizgisi gövdenin ortasına yakın olacak kütle (sınır ve engel 4 kg, hedef 71 kg)'),
+    ), 'world.course', False, '2026 şartnamesinin şamandıraları: 11 + 17 kapı, 12 engel, 3 hedef ve iskele'),
 ), 'world', 'Aynı anda bir parkur açılabilir. Değişiklikler simülasyon yeniden başlatılınca geçerli olur.', single=True)
 
 WATER = Section('Su ve dalga', (
@@ -148,6 +153,12 @@ MOTOR = Section('Motor ve yük', (
         P('motor.power', 'Batarya gücü', 1.0, 0, 1, 0.05, hint='0.8: azami itki %80\'e düşer'),
         P('motor.timeout', 'Komut kesilince dur', 1.0, 0, 60, 0.5, 's',
           'Bu süre itki komutu gelmezse motorlar durur. 0: son komut süresiz geçerli'),
+    )),
+    Group('Acil durdurma', (), 'fault.stop', False, 'Motorların enerjisini keser; üst çubuktaki Acil durdur düğmesi de bunu yapar'),
+    Group('Motor arızası', (
+        P('fault.left', 'Sol motorda kalan itki', 1.0, 0, 1, 0.05, hint='0: durmuş, 0.4: pervaneye ot dolanmış, 1: sağlam'),
+        P('fault.right', 'Sağ motorda kalan itki', 1.0, 0, 1, 0.05),
+        P('fault.after', 'Başlama anı', 0.0, 0, 3600, 5, 's', 'Motorların ilk çalışmasından bu kadar sonra. 0: baştan arızalı'),
     )),
     _toggle('motor.lag', 'Motor gecikmesi', 'Pervane komutu yaklaşık 0,13 saniyede yakalar'),
     _toggle('motor.inflow', 'Hızla itki kaybı', 'Tekne hızlandıkça pervane daha az iter'),

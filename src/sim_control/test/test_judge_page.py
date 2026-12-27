@@ -57,7 +57,7 @@ def voyage(touching=True):
                 contacts = Contacts(contacts=[Contact()] if number == 1 and 3 < k < 8 else [])
                 contacts.header.stamp = log[-1][-1].header.stamp
                 for contact in contacts.contacts:
-                    contact.collision2.name = 'samandira_06_yesil'
+                    contact.collision2.name = 'samandira_06_turuncu'
                 log.append((t + 0.01, '/raw/contacts', contacts))
     return log
 
@@ -160,7 +160,7 @@ def test_page_judges_the_running_simulation(qt, page, simulation):
     log = voyage()
     play(qt, page, log)
     assert page.view.total.text().endswith('/ 255') and 'sürüyor' in page.view.state.text()
-    assert column(page.view.events, 2)[:3] == ['Süre başladı', 'Parkur 1, 1. kapı geçildi', 'Çarpma: yeşil şamandıra 6']
+    assert column(page.view.events, 2)[:3] == ['Süre başladı', 'Parkur 1, 1. kapı geçildi', 'Çarpma: turuncu şamandıra 6']
     assert column(page.view.events, 1)[:3] == ['·', '✓', '✗']
     rows = dict(zip(column(page.view.score, 0), zip(column(page.view.score, 1), column(page.view.score, 2))))
     assert rows['Hareket'] == ('evet', '2 / 2') and rows['Hedefe temas'] == ('kırmızı', '0 / 100')

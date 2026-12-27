@@ -18,6 +18,8 @@ ITU = (41.101948, 29.031219)                  # goletin enlem ve boylami
 
 RED, YELLOW, BLACK = screen(155, 36, 35), screen(249, 168, 0), screen(14, 14, 16)        # RAL 3001, 1003, 9005
 GREEN, WHITE, GRAY = screen(56, 255, 20), screen(230, 230, 230), screen(115, 117, 122)
+ORANGE, LEMON = screen(255, 117, 20), screen(255, 255, 0)                                 # RAL 2003, 1026
+BRIGHT_RED, PURE_GREEN = screen(254, 0, 0), screen(0, 143, 57)                            # RAL 3026, 6037
 LEAF = screen(40, 140, 50)                    # ICMTC'nin cizimlerindeki yesil
 
 
@@ -81,13 +83,26 @@ def _rod(radius, length):
 
 
 class TeknofestBuoy(Buoy):
-    mesh = 'samandira'
-    solids = ((0, 0.3, 0), (-0.29, 0.21, 0), (0.6, 0.04, 0.8))
-    center, roll, spin, chain = -0.3, 0.075, 0.03, 30.0
+    """2026 sartnamesi 5.5.2.1: armut bicimli, 30 cm capinda, bayragi haric 50 cm. Su cizgisi ve bayrak boyu tahmin"""
+    mesh = 'teknofest'
+    profile = ((-0.2, 0.02), (-0.17, 0.045), (-0.1, 0.092), (0.0, 0.137), (0.07, 0.15), (0.14, 0.144), (0.21, 0.115),
+               (0.26, 0.075), (0.3, 0.025))
+    pole = 0.008, 0.3, 0.85
+    flag = 0.2, 0.62                          # m, bayragin eni ve alt kosesi; ust kosesi diregin ucunda
+    solids = ((0.06, 0.15, 0), (-0.09, 0.09, 0), (0.55, 0.008, 0.6))
+    center, roll, spin, chain = -0.06, 0.03, 0.008, 12.0
 
-    def __init__(self, profile, color):
-        super().__init__((1.0, color))
-        self.profile = profile
+    def __init__(self, color):
+        super().__init__((0.3, color), (0.85, WHITE))
+
+
+class TeknofestTarget(Buoy):
+    """Sekil 2: 64 cm capinda, 95 cm silindir (200 L). Suya ne kadar battigi yazmaz"""
+    mesh = 'teknofest_hedef'
+    profile = ((-0.3, 0.1), (-0.28, 0.2), (-0.22, 0.29), (-0.15, 0.32), (0.0, 0.32), (0.5, 0.32), (0.57, 0.29), (0.63, 0.2),
+               (0.65, 0.1))
+    solids = ((0.175, 0.32, 0.95),)
+    center, roll, spin, chain = -0.12, 0.08, 0.045, 100.0      # dibinde agirlik olmadan bu silindir yan yatar
 
 
 class NjordBuoy(Buoy):
@@ -129,8 +144,7 @@ class Course:
 
     def __init__(self, folder, config, environment):
         self.config = config
-        with open(os.path.join(folder, 'maps', self.file())) as f:
-            self.data = yaml.safe_load(f)
+        self.data = self.read(os.path.join(folder, 'maps'))
         self.origin = tuple(self.data.get('origin', ITU))          # acik suda GPS'in gosterecegi yer
         self.pose = self.place(environment)
         self.start = self.pose * Pose.degrees(*self.data.get('start', self.begin))
@@ -138,6 +152,10 @@ class Course:
 
     def file(self):
         raise NotImplementedError
+
+    def read(self, folder):
+        with open(os.path.join(folder, self.file())) as f:
+            return yaml.safe_load(f)
 
     def place(self, environment):
         places = self.data['place']
@@ -167,25 +185,66 @@ class Course:
 
 
 class Teknofest(Course):
-    """74 samandira ve iskele. Dosyasini tools/parkur_cikar.py uretir; hangi samandiralarin kapi oldugu hakem.yaml'da"""
+    """Sinir, engel ve hedef samandiralari, iskele. Hangi samandiralarin kapi oldugu hakem.yaml'da"""
+    kinds = {'turuncu': TeknofestBuoy(ORANGE), 'sari': TeknofestBuoy(LEMON), 'kirmizi': TeknofestTarget((0.0, BRIGHT_RED)),
+             'koyu_yesil': TeknofestTarget((0.0, PURE_GREEN)), 'siyah': TeknofestTarget((0.0, BLACK))}
     begin = -65.75, 4.24, 0.0                 # ilk kapinin onu
     TARGETS = {'kirmizi': 'kırmızı', 'koyu_yesil': 'yeşil', 'siyah': 'siyah'}
 
-    def __init__(self, folder, config, environment):
-        super().__init__(folder, config, environment)
-        with open(os.path.join(folder, 'maps', 'teknofest', 'hakem.yaml')) as f:
-            self.plan = yaml.safe_load(f)
-
     def file(self):
         return 'teknofest/parkur-teknofest.yaml'
+
+    def read(self, folder):
+        data = super().read(folder)
+        with open(os.path.join(folder, 'teknofest', 'hakem.yaml')) as f:
+            self.plan = yaml.safe_load(f)
+        if self.config['world.course_seed']:
+            fresh, self.plan = self._shuffled(random.Random(self.config['world.course_seed']))
+            data.update(fresh)
+        return data
+
+    def _shuffled(self, rng):
+        """Sartname kapi sayisinin, araliklarin ve uzunluklarin degisebilecegini yazar: ayni duzende baska bir parkur.
+        Sinirlar, sekildeki gibi yolun yukari ve asagi kaydirilmis halidir. (YAML'daki alanlar, hakemin plani)"""
+        near = rng.uniform
+        turns = [(-54.5, near(3.5, 6.5)), (-42.0 + near(-2, 2), near(14.5, 17)), (-32.5 + near(-1.5, 1.5), near(7, 10.5)),
+                 (-24.5, near(15, 17))]
+        end = 70.0, near(13.5, 17.5)
+        sway, laps = near(0.8, 2.0), near(1.0, 2.5)
+
+        def winding(x):                       # 2. parkurun yolu: bastan sona hafif dalgali
+            part = (x - turns[-1][0]) / (end[0] - turns[-1][0])
+            return turns[-1][1] + part * (end[1] - turns[-1][1]) - sway * math.sin(2 * math.pi * laps * part) * min(1, 4 * (1 - part))
+
+        first = [turns[0]]                    # kapilarin ortalari; donusler her zaman kapidir
+        for a, b in zip(turns, turns[1:]):
+            count = rng.randint(2, 4)
+            first += [(a[0] + (b[0] - a[0]) * k / count, a[1] + (b[1] - a[1]) * k / count) for k in range(1, count + 1)]
+        count = rng.randint(10, 17)
+        step = (end[0] - first[-1][0]) / count
+        second = [(x, winding(x)) for x in (first[-1][0] + step * (k + near(-0.15, 0.15)) for k in range(1, count))] + [end]
+        buoys, stages = [], []
+        for middles, wide in ((first, near(9.5, 12)), (second, near(8.5, 10))):
+            gates = [stages[-1]['gates'][-1]] if stages else []
+            for x, y in middles:
+                gates.append([len(buoys), len(buoys) + 1])
+                buoys += [{'x': round(x, 2), 'y': round(y + s * wide / 2, 2), 'color': 'turuncu'} for s in (1, -1)]
+            left, right = ([g[side] for g in gates] for side in (0, 1))
+            stages.append({'left': left, 'right': right, 'gates': gates[len(stages):]})
+        many = rng.randint(8, 14)             # engeller: kenarda da ortada da olsa yaninda en az 4 m kalir
+        for k in range(many):
+            x = -16.0 + 82.0 * (k + near(0.2, 0.8)) / many
+            buoys.append({'x': round(x, 2), 'y': round(winding(x) + near(-2.5, 2.5), 2), 'color': 'sari'})
+        buoys += [{'x': 85.0, 'y': y, 'color': color} for y, color in zip((14.0, 18.0, 22.0), rng.sample(list(self.TARGETS), 3))]
+        points = {f'GN{i}': [round(v, 2) for v in p] for i, p in enumerate((*turns, end), 1)}
+        return {'buoys': buoys, 'points': points}, {'stages': stages}
 
     def place(self, environment):
         return environment.course
 
     def buoys(self):
-        kinds = {name: TeknofestBuoy(self.data['profile'], color) for name, color in self.data['colors'].items()}
         for i, b in enumerate(self.data['buoys']):
-            yield f'samandira_{i:02d}_{b["color"]}', kinds[b['color']], self.pose * Pose(b['x'], b['y'])
+            yield f'samandira_{i:02d}_{b["color"]}', self.kinds[b['color']], self.pose * Pose(b['x'], b['y'])
 
     def mass(self):
         return self.config['world.buoy_mass']

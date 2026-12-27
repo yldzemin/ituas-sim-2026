@@ -76,10 +76,10 @@ const char *loadName(Load _l)
 
 //////////////////////////////////////////////////////////////////////////////////////////// Pervane
 void Thruster::step(double _dt, double _advance, double _depth, double _density,
-  const Settings::Motor &_m)
+  const Settings::Motor &_m, double _power)
 {
   const double d4 = std::pow(this->cfg.diameter, 4), unit = this->cfg.kt * _density * d4;
-  double t = std::clamp(this->cmd, -this->cfg.maxReverse * _m.power, this->cfg.maxForward * _m.power);
+  double t = std::clamp(this->cmd, -this->cfg.maxReverse * _power, this->cfg.maxForward * _power);
   if (_m.deadZone && std::abs(t) < this->cfg.deadZone)
     t = 0.0;
   const double target = std::copysign(std::sqrt(std::abs(t) / unit), t);
@@ -152,6 +152,7 @@ void BoatModel::reset()
   for (Vector6 &l : this->diag.loads)
     l.setZero();
   this->outside.reset();
+  this->worked = 0.0;
 }
 
 void BoatModel::step(const BodyState &_s, const Environment &_env, double _dt)
@@ -665,8 +666,17 @@ void BoatModel::addParts(const BodyState &, const Environment &_env, Frame &_f)
 
 void BoatModel::addThrusters(const BodyState &, const Environment &_env, Frame &_f)
 {
+  const Settings::Fault &fault = _f.set->fault;
+  for (const Thruster &t : this->thrusters)
+    if (this->worked > 0.0 || std::abs(t.revolutions()) > 1.0)
+    {
+      this->worked += _f.dt;
+      break;
+    }
   for (Thruster &t : this->thrusters)
   {
+    const double health = this->worked < fault.after ? 1.0 : t.config().position.y() > 0.0 ? fault.left : fault.right;
+    const double power = fault.stop ? 0.0 : _f.set->motor.power * health;
     const Eigen::Vector3d r = t.config().position - this->mass.com, p = _f.world(r);
     const double z = p.z() - _f.level;
     Eigen::Vector3d flow = _f.current;
@@ -677,7 +687,7 @@ void BoatModel::addThrusters(const BodyState &, const Environment &_env, Frame &
       eta = s.eta;
       flow += _f.inv * s.velocity();
     }
-    t.step(_f.dt, (_f.at(r) - flow).dot(t.config().axis), eta - z, _f.rho, _f.set->motor);
+    t.step(_f.dt, (_f.at(r) - flow).dot(t.config().axis), eta - z, _f.rho, _f.set->motor, power);
     Vector6 &load = _f.of(Load::Thrust);
     load += t.thrust() * arm(r, t.config().axis);
     load.tail<3>() += t.torque() * t.config().axis;

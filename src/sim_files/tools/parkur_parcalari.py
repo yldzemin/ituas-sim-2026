@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Norvec ve Misir parkurlarinin samandira govdelerini (OBJ), ArUco etiketlerini ve isaret tabelalarini (PNG) uretir.
+"""Parkurlarin samandira govdelerini (OBJ), ArUco etiketlerini ve isaret tabelalarini (PNG) uretir.
 
 Samandiralarin kesiti sim_control/course.py'den okunur; orada degisince bu yeniden calistirilir.
 Kullanim (workspace source edilmisken): python3 parkur_parcalari.py [--sozluk DICT_4X4_50]
@@ -10,16 +10,44 @@ import os
 import cv2
 import numpy as np
 
-from parkur_cikar import lathe
-from sim_control.course import IcmtcBuoy, NjordBuoy
+from golet_uret import MeshWriter
+from sim_control.course import IcmtcBuoy, NjordBuoy, TeknofestBuoy, TeknofestTarget
 
 MODELS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'worlds', 'models')
+
+
+def lathe(profile, sides=20):
+    """Profili eksen etrafinda dondurur"""
+    z, r = np.array(profile).T
+    a = 2 * np.pi * np.arange(sides) / sides
+    slope = np.gradient(r, z)
+    mesh = MeshWriter()
+    v = np.vstack([np.c_[ri * np.cos(a), ri * np.sin(a), np.full(sides, zi)] for zi, ri in zip(z, r)])
+    n = np.vstack([np.c_[np.cos(a), np.sin(a), np.full(sides, -s)] for s in np.clip(slope, -4, 4)])
+    f = []
+    for i in range(len(z) - 1):
+        for k in range(sides):
+            p, q = i * sides + k, i * sides + (k + 1) % sides
+            f += [(p, q, q + sides), (p, q + sides, p + sides)]
+    v = np.r_[v, [(0, 0, z[0]), (0, 0, z[-1])]]
+    n = np.r_[n / np.linalg.norm(n, axis=1, keepdims=True), [(0, 0, -1), (0, 0, 1)]]
+    top = (len(z) - 1) * sides
+    f += [(len(v) - 2, (k + 1) % sides, k) for k in range(sides)]
+    f += [(len(v) - 1, top + k, top + (k + 1) % sides) for k in range(sides)]
+    mesh.add(v, n, f)
+    return mesh
 
 
 def body(buoy):
     """Direksiz govde: direk ayri silindirlerle cizilir"""
     top = buoy.pole[1] if buoy.pole else buoy.profile[-1][0]
     return [p for p in buoy.profile if p[0] <= top]
+
+
+def flag(wide, low, high):
+    """Direge asili ucgen bayrak; iki yuzu de gorunur"""
+    corners = np.array(((0, 0, low), (0, 0, high), (wide, 0, (low + high) / 2)))
+    return np.vstack((corners, corners)), np.repeat(((0, -1, 0), (0, 1, 0)), 3, axis=0), [(0, 2, 1), (3, 4, 5)]
 
 
 def tag(dictionary, number, cell=64):
@@ -61,8 +89,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--sozluk', default='DICT_4X4_50', help='OpenCV ArUco sozlugu')
     args = ap.parse_args()
-    for buoy in (NjordBuoy, IcmtcBuoy):
-        print(buoy.mesh, lathe(body(buoy)).write(os.path.join(MODELS, 'samandira', 'meshes', buoy.mesh + '.obj'), 3), 'ucgen')
+    for buoy in (NjordBuoy, IcmtcBuoy, TeknofestBuoy, TeknofestTarget):
+        mesh = lathe(body(buoy))
+        if hasattr(buoy, 'flag'):
+            mesh.add(*flag(*buoy.flag, buoy.pole[2]))
+        print(buoy.mesh, mesh.write(os.path.join(MODELS, 'samandira', 'meshes', buoy.mesh + '.obj'), 3), 'ucgen')
     dictionary = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, args.sozluk))
     os.makedirs(os.path.join(MODELS, 'ar_etiketi'), exist_ok=True)
     for number in range(5):

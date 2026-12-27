@@ -20,7 +20,7 @@ from .widgets import Work
 
 GOOD, BAD = QColor('#0aac23'), QColor('#dc3c3d')
 SIGNS = {'good': ('✓', GOOD), 'bad': ('✗', BAD), 'info': ('·', FAINT)}
-PAINTS = {'yesil': '#0aac23', 'koyu_yesil': '#0b6e2a', 'kirmizi': '#dc3c3d', 'sari': '#fbb315', 'nokta': '#e6e6e6'}
+PAINTS = {'yesil': '#0aac23', 'turuncu': '#f07820', 'koyu_yesil': '#0b6e2a', 'kirmizi': '#dc3c3d', 'sari': '#fbb315', 'nokta': '#e6e6e6'}
 LETTERS = {'dogu': 'D', 'bati': 'B', 'kuzey': 'K', 'guney': 'G'}               # yon isaretleri renkleriyle ayirt edilemez
 
 

@@ -167,6 +167,7 @@ void BuoyModel::step(const BodyState &_s, const Environment &_env, double _dt)
       + this->cfg.profile.front().x());
     Eigen::Vector3d pull(-d.x(), -d.y(), 0.0);
     pull *= 0.5 * this->cfg.chainWeight / height;                   // sarkan zincirin geri cekmesi
+    pull.z() -= this->cfg.chainWeight;                              // ve agirligi: samandirayi asagi ceker, dik tutar
     const double stretch = d.norm() - length;
     if (stretch > 0.0)
     {

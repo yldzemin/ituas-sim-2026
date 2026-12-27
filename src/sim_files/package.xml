@@ -4,7 +4,7 @@
   <version>0.0.1</version>
   <description>ITUAS 2026 boat simulation: URDF, Gazebo Sim world, ship controller</description>
 
-  <maintainer email="mehmet@example.com">Mehmet</maintainer>
+  <maintainer email="yldzemin@users.noreply.github.com">Mehmet</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -23,7 +23,6 @@
   <exec_depend>tf2_msgs</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
-  <exec_depend>rviz2</exec_depend>
 
   <exec_depend>water_physics</exec_depend>
   <exec_depend>sim_control</exec_depend>

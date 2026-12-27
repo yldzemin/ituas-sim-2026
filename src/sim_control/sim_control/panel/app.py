@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (QApplication, QComboBox, QDialog, QFileDialog, QFra
 from ..catalog import CATALOG
 from ..config import SimulationConfig, presets
 from ..gazebo import TOPICS, GazeboLink
-from ..launcher import LAST_CONFIG, SimulationProcess
+from ..launcher import FOLDER, LAST_CONFIG, OLD_LOGS, SimulationProcess
 from ..ros_topics import TopicMonitor
 from . import memory
 from .judge import JudgePage
@@ -76,6 +76,7 @@ QPushButton#start:hover { background: #ffc04a; }
 QPushButton#start:disabled { background: #57492a; color: #a89a7c; }
 QPushButton#stop { background: #8f3d2f; border: none; }
 QPushButton#stop:disabled { background: #3a2a27; }
+QPushButton#kill:checked { background: #c0392b; border-color: #c0392b; color: #ffffff; }
 QPushButton#record:checked { background: #8f3d2f; border-color: #8f3d2f; }
 QTabWidget::pane { border: none; }
 #hint { color: #8593a1; font-size: 9pt; }
@@ -246,7 +247,11 @@ class Panel(QMainWindow):
         for w in (self.preset, open_button, save_button, self.search):
             top.addWidget(w)
         top.addStretch()
-        for w in (self.status, log_button, self.record_button, self.stop_button, self.start_button):
+        self.kill_button = QPushButton('Acil durdur', checkable=True)
+        self.kill_button.setObjectName('kill')
+        self.kill_button.setToolTip('Motorların enerjisini keser. Yeniden basınca motorlar komut dinlemeye döner')
+        self.kill_button.clicked.connect(self._kill)
+        for w in (self.status, log_button, self.kill_button, self.record_button, self.stop_button, self.start_button):
             top.addWidget(w)
 
         self.notice = QLabel(wordWrap=True)
@@ -323,6 +328,10 @@ class Panel(QMainWindow):
     def show_config(self):
         for key, value in self.config.values.items():
             self.boxes[key].set(key, value)
+
+    def _kill(self, on):
+        self.boxes['fault.stop'].set('fault.stop', on)
+        self._changed('fault.stop', on)
 
     def _changed(self, key, value):
         self.config[key] = value
@@ -428,6 +437,9 @@ class Panel(QMainWindow):
 
     def _update_notice(self):
         lines, world = [], self.running_world or self.config.of('world')
+        self.kill_button.setChecked(self.config['fault.stop'])
+        if self.config['fault.stop']:
+            lines.append('Acil durdurma basılı: motorlar çalışmaz.')
         if self.running_world is not None and self.running_world != self.config.of('world'):
             lines.append('Ortam ya da parkur değişti: Durdur ve Başlat ile geçerli olur.')
         page = self.stack.currentWidget()
@@ -458,7 +470,9 @@ class Panel(QMainWindow):
         view.setFont(QFont('monospace', 9))
         view.setPlainText(self.simulation.log_tail() or 'Henüz günlük yok.')
         view.verticalScrollBar().setValue(view.verticalScrollBar().maximum())
-        QVBoxLayout(dialog).addWidget(view)
+        column = QVBoxLayout(dialog)
+        column.addWidget(view)
+        column.addWidget(QLabel(f'Önceki başlatmaların günlükleri: {os.path.join(FOLDER, OLD_LOGS[0])}'))
         dialog.show()
 
     def closeEvent(self, event):

@@ -152,6 +152,9 @@ class WorldBuilder:
         if bottom is not None:
             bottom.text = f"0 0 {self.config['water.level'] - self.config['water.depth']:g} 0 0 0"
 
+        pace = self.world.find('physics/real_time_factor')
+        if pace is not None:
+            pace.text = f"{self.config['world.speed']:g}"
         light = self.world.find("light[@name='sun']/direction")
         if light is not None:
             light.text = ' '.join(f'{-s:.5f}' for s in self.sun())

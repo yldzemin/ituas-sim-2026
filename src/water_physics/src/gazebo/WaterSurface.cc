@@ -191,8 +191,8 @@ class WaterSurface : public gz::sim::System, public gz::sim::ISystemConfigure,
 
     const std::string vs = this->File("materials/programs/water_vs_330.glsl");
     const std::string fs = this->File("materials/programs/water_fs_330.glsl");
-    const std::string bump = this->File("model://coast_waves/materials/textures/wave_normals.dds");
-    const std::string sky = this->File("model://coast_waves/materials/textures/skybox_lowres.dds");
+    const std::string bump = this->File("materials/textures/wave_normals.dds");
+    const std::string sky = this->File("materials/textures/skybox_lowres.dds");
     if (vs.empty() || fs.empty() || bump.empty() || sky.empty())
     {
       if (!this->warned)

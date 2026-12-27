@@ -22,6 +22,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image, Imu, JointState, LaserScan, NavSatFix, NavSatStatus, PointCloud2
+from std_msgs.msg import Bool, Header
 
 from ..catalog import CATALOG
 from ..gazebo import TOPICS, pack, unpack
@@ -272,6 +273,10 @@ class SensorNode(Node):
         self.create_subscription(CameraInfo, '/camera/camera_info', self.on_camera_info, qos_profile_sensor_data)
         self.create_subscription(JointState, '/joint_states', self.on_joints, qos_profile_sensor_data)
 
+        self.heartbeat = self.create_publisher(Header, '/ground_station/heartbeat', 10)
+        self.autonomous = self.create_publisher(Bool, '/ground_station/autonomous', 10)
+        self.create_timer(0.5, self.radio)                     # simulasyon saatiyle
+
         from gz.msgs10.param_pb2 import Param
         from gz.transport13 import Node as GzNode
         self.gz = GzNode()
@@ -317,6 +322,12 @@ class SensorNode(Node):
     def on_physics(self, msg):
         if 'water.level' in msg.params:
             self.water_level = msg.params['water.level'].double_value
+
+    def radio(self):
+        """Yer istasyonunun yayini; telsiz kopunca kesilir"""
+        if self.values['radio.link']:
+            self.heartbeat.publish(Header(stamp=self.get_clock().now().to_msg(), frame_id='ground_station'))
+            self.autonomous.publish(Bool(data=self.values['radio.autonomous']))
 
     # ------------------------------------------------------------ gercek durum
     def on_camera_info(self, msg):

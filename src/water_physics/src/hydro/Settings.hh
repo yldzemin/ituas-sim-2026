@@ -96,6 +96,15 @@ struct Settings
     double timeout{1.0};     // s, bu kadar komut gelmezse motorlar durur (0: son komut suresiz gecerli)
   } motor;
 
+  /// Arizalar ve acil durdurma
+  struct Fault
+  {
+    double left{1.0};        // sol motorda kalan itki orani: 0 durmus, 0.4 pervaneye ot dolanmis
+    double right{1.0};
+    double after{0.0};       // s, ariza motorlarin ilk calismasindan bu kadar sonra baslar
+    bool stop{false};        // acil durdurma: komut ne olursa olsun motorlar enerjisiz
+  } fault;
+
   /// Tekneye sonradan eklenen yuk (batarya, faydali yuk). Konum: base_link'e gore
   struct Payload
   {
@@ -165,6 +174,11 @@ struct Settings
     f("motor.power", s.motor.power);
     f("motor.timeout", s.motor.timeout);
 
+    f("fault.left", s.fault.left);
+    f("fault.right", s.fault.right);
+    f("fault.after", s.fault.after);
+    f("fault.stop", s.fault.stop);
+
     f("payload.mass", s.payload.mass);
     f("payload.x", s.payload.x);
     f("payload.y", s.payload.y);
@@ -222,6 +236,9 @@ struct Settings
     lim(wind.meander, 0.0, 90.0);
     lim(motor.power, 0.0, 1.0);
     lim(motor.timeout, 0.0, 60.0);
+    lim(fault.left, 0.0, 1.0);
+    lim(fault.right, 0.0, 1.0);
+    lim(fault.after, 0.0, 3600.0);
     lim(payload.mass, 0.0, 200.0);
     for (double *scale : {&force.skinFrictionScale, &force.crossFlowScale, &force.waveMakingScale,
         &force.appendageScale, &force.windScale})

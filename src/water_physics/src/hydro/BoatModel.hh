@@ -47,9 +47,9 @@ class Thruster
   };
   public: explicit Thruster(const Config &_c) : cfg(_c) {}
   public: void command(double _newton) {this->cmd = _newton;}
-  /// _advance: suyun pervaneye gelme hizi, _depth: pervane merkezinin anlik derinligi
+  /// _advance: suyun pervaneye gelme hizi, _depth: pervane merkezinin anlik derinligi, _power: verilebilen itki orani
   public: void step(double _dt, double _advance, double _depth, double _density,
-    const Settings::Motor &_m);
+    const Settings::Motor &_m, double _power);
   public: const Config &config() const {return this->cfg;}
   public: double thrust() const {return this->force;}
   public: double torque() const {return this->moment;}
@@ -186,6 +186,7 @@ class BoatModel
   private: std::vector<double> partVolume;
   private: Diagnostics diag;
   private: OutsideForce outside;
+  private: double worked{0.0};                                   // s, motorlarin ilk calismasindan beri gecen sure
   private: Eigen::Vector3d outForce{0, 0, 0}, outTorque{0, 0, 0};
 };
 }  // namespace ituas
