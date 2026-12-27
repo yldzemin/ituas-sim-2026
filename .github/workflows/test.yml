@@ -1,0 +1,24 @@
+# Her push'ta temiz bir bilgisayarda: derleme, birim testleri ve Gazebo'yu gercekten acan kisa bir deneme
+name: test
+on:
+  push:
+  workflow_dispatch:
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker kalıbı (kurulum ve derleme)
+        run: docker build -f kurulum/Dockerfile -t ituas-sim .
+      - name: Birim testleri
+        run: >
+          docker run --rm ituas-sim bash -c
+          "colcon test --packages-select sim_control water_physics --event-handlers console_direct+ ; colcon test-result --verbose"
+      - name: Gazebo denemesi
+        run: docker run --rm ituas-sim python3 src/sim_control/test/gazebo_deneme.py

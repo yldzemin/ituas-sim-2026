@@ -1,0 +1,6 @@
+build
+install
+log
+docs
+.git
+**/__pycache__

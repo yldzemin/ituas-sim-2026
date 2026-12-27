@@ -6,12 +6,14 @@ Başka bilgisayarda devam etmek için: `git fetch && git switch parkur-kayit-hak
 
 ## Sıradaki işler (önem sırasıyla)
 
-1. **Örnek otonomi** (`src/sim_files/basic_scripts/otonom.py`): ilk iki denemede parkuru baştan sona geçti, puanları ölçülüyor. GPS noktalarını izler, lidar ve kamerayla kapıların ortasını bulur, engelden kaçar, istenen renkteki hedefe değer.
-2. **Toplu deneme** (`ros2 run sim_control batch script.py -n 20`): çalışıyor, testi yazılacak. Aynı scripti farklı yerleşimlerde penceresiz dener, hakemin puanlarını toplar.
-3. **README'ler**: hâlâ 5,2 kg'lık tekneyi anlatan yerler var (kök README, `sim_control`, `water_physics` hız tablosu, `firtina` hazır ayarının açıklaması). Yeni özellikler de yazılacak: acil durdurma, arıza, telsiz, yerleşim tohumu, `network:=true`, toplu deneme.
-4. **Docker ve GitHub'da otomatik test**: derleme, birim testleri ve Gazebo'yu penceresiz açan kısa bir deneme.
-5. **Görev haritası**: Hakem haritasında TEKNOFEST'in GPS noktaları ve imlecin enlem/boylamı.
-6. **Kodu gözden geçirme**, bütün testler, son push.
+1. **Docker ve GitHub'da otomatik test** (`kurulum/Dockerfile`, `.github/workflows/test.yml`): yazıldı, GitHub'daki sonucuna bakılacak. Gazebo'yu gerçekten açan deneme: `src/sim_control/test/gazebo_deneme.py`.
+2. **Örnek otonominin son ölçümü**: bilgisayar yeniden başlatıldıktan sonra `ros2 run sim_control batch src/sim_files/basic_scripts/otonom.py -n 10 --speed 2`. Son sürümle yalnızca iki koşu sonuna kadar gitti: 255 ve 253,9 / 255.
+3. **`sim_control` README'si**: kod yapısı tablosuna `batch.py`, ayar sayısı.
+4. **Kodu gözden geçirme**, bütün testler.
+
+## Bilgisayar uyarısı (27 Aralık 2026)
+
+Geliştirme bilgisayarında aynı anda dört simülasyon çalışırken üç dakika içinde Python, Gazebo ve Linux çekirdeği ayrı ayrı çöktü (`kernel NULL pointer dereference`, `mod_memcg_lruvec_state`). Birbirinden ilgisiz programların çökmesi donanım ya da çekirdek sorununu düşündürür, kesin değil. Çökmeden sonra Gazebo açılmıyor; önce bilgisayarı yeniden başlatın. Tekrarlarsa BIOS'ta bellek hızını (XMP) varsayılana alıp MemTest86 ile belleği deneyin. O zamana kadar toplu denemeyi `-j 1` ile çalıştırın.
 
 ## Bitenler
 
@@ -23,6 +25,8 @@ Başka bilgisayarda devam etmek için: `git fetch && git switch parkur-kayit-hak
 - Aynı ağdaki iki simülasyon karışmaz; başka bilgisayardan dinlemek için `network:=true`.
 - `controller:=true` kontrolcü yazılmamışsa baştan ve açık bir mesajla durur.
 - Eski simülasyon günlükleri `~/.ros/ituas/gunlukler` altında saklanır (son 20).
+- Örnek otonomi (`otonom.py`) ve toplu deneme (`ros2 run sim_control batch`).
+- Hakem haritasında GPS noktaları ve imlecin enlem/boylamı.
 - Temizlik: kullanılmayan TEKNOFEST modeli, eski VRX eklentileri, `rviz2` bağımlılığı. Kurulum scripti bütün sistemi ancak `--guncelle` ile günceller.
 
 ## Ekipten bilgi ya da ölçüm bekleyenler
