@@ -9,6 +9,7 @@ Durdugu yerler: Ctrl+C, /ground_station/autonomous = false, yer istasyonunun 60 
 import argparse
 import math
 import os
+import signal
 import time
 
 import cv2
@@ -282,6 +283,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)            # ikinci Ctrl+C durdurmayi yarida kesmesin
         for _ in range(5):
             pilot.push(0.0, 0.0)
             time.sleep(0.05)

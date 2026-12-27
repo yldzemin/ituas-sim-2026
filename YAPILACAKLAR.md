@@ -2,10 +2,12 @@
 
 Simülasyonda yapılanlar, sıradaki işler ve bekleyenler. Her iş bitince bu dosya da güncellenip push'lanır; iş yarıda kalırsa buradan devam edilir. Çalışılan dal: `parkur-kayit-hakem`.
 
+Başka bilgisayarda devam etmek için: `git fetch && git switch parkur-kayit-hakem && colcon build`. Yarışma dokümanları `docs/` klasöründe.
+
 ## Sıradaki işler (önem sırasıyla)
 
-1. **Örnek otonomi** (`src/sim_files/basic_scripts/otonom.py`): yazıldı, denenmedi. GPS noktalarını izler, lidar ve kamerayla kapıların ortasını bulur, engelden kaçar, istenen renkteki hedefe değer.
-2. **Toplu deneme** (`ros2 run sim_control batch script.py -n 20`): yazıldı, denenmedi. Aynı scripti farklı yerleşimlerde penceresiz dener, hakemin puanlarını toplar.
+1. **Örnek otonomi** (`src/sim_files/basic_scripts/otonom.py`): ilk iki denemede parkuru baştan sona geçti, puanları ölçülüyor. GPS noktalarını izler, lidar ve kamerayla kapıların ortasını bulur, engelden kaçar, istenen renkteki hedefe değer.
+2. **Toplu deneme** (`ros2 run sim_control batch script.py -n 20`): çalışıyor, testi yazılacak. Aynı scripti farklı yerleşimlerde penceresiz dener, hakemin puanlarını toplar.
 3. **README'ler**: hâlâ 5,2 kg'lık tekneyi anlatan yerler var (kök README, `sim_control`, `water_physics` hız tablosu, `firtina` hazır ayarının açıklaması). Yeni özellikler de yazılacak: acil durdurma, arıza, telsiz, yerleşim tohumu, `network:=true`, toplu deneme.
 4. **Docker ve GitHub'da otomatik test**: derleme, birim testleri ve Gazebo'yu penceresiz açan kısa bir deneme.
 5. **Görev haritası**: Hakem haritasında TEKNOFEST'in GPS noktaları ve imlecin enlem/boylamı.

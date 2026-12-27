@@ -88,10 +88,10 @@ def attempt(folder, script, limit):
         session.wait()
     monitor.close()
     result = judge.judge
-    tables = [{'name': t.name, 'points': t.points, 'most': t.most, 'counts': t.counts} for t in result.tables()]
+    tables = [{'name': t.title, 'points': t.points, 'most': t.most, 'counts': t.counts} for t in result.tables()]
     out = {'points': round(result.points, 1), 'most': result.most, 'time': round(result.elapsed, 1), 'hits': len(result.hits),
            'upset': result.upset, 'result': reason or 'Durduruldu', 'wall': round(time.monotonic() - began, 1),
-           'tables': tables, 'events': [[round(e.elapsed, 1), e.text] for e in result.events]}
+           'track': [[round(float(v), 2) for v in row[:4]] for row in result.track], 'tables': tables, 'events': [[round(e.time, 1), e.text] for e in result.events]}
     with open(os.path.join(folder, RESULT), 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 
