@@ -4,7 +4,7 @@ Bu klasördeki bash scriptleri, **ITU-ASTEAM** bünyesinde geliştirilen Gazebo 
 
 > **Not:** Bu kurulum kişisel bilgisayarlar (masaüstü / dizüstü) için hazırlanmıştır. Jetson gibi gömülü cihazlarda tam verim almak için farklı ve genellikle daha karmaşık bir kurulum gerekir.
 
-> **Planlanan değişiklik:** Kurulumun Docker'a taşınması hedefleniyor; bkz. [ana README'deki notlar](../README.md#-notlar).
+> **Docker:** Bilgisayara bir şey kurmadan denemek için Docker yeterlidir: `bash kurulum/docker_calistir.sh`. İlk çalıştırmada kalıbı hazırlar, sonra paneli açar.
 
 ## 📦 Kurulan Yazılımlar
 
@@ -36,6 +36,9 @@ Scriptleri **normal kullanıcıyla** çalıştırın (`sudo` ile değil); gerekt
 ```bash
 # NVIDIA ekran kartı varsa (önerilen):
 bash robotik_kurulum.sh --nvidia
+
+# Paket çakışmasıyla durursa (bilgisayardaki bütün paketleri günceller):
+bash robotik_kurulum.sh --guncelle
 
 # NVIDIA kartı yoksa veya sürücü zaten kuruluysa:
 bash robotik_kurulum.sh

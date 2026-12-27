@@ -154,7 +154,8 @@ MOTOR = Section('Motor ve yük', (
         P('motor.timeout', 'Komut kesilince dur', 1.0, 0, 60, 0.5, 's',
           'Bu süre itki komutu gelmezse motorlar durur. 0: son komut süresiz geçerli'),
     )),
-    Group('Acil durdurma', (), 'fault.stop', False, 'Motorların enerjisini keser; üst çubuktaki Acil durdur düğmesi de bunu yapar'),
+    Group('Acil durdurma', (), 'fault.stop', False,
+          'Motorların enerjisini keser; üst çubuktaki Acil durdur düğmesi de bunu yapar'),
     Group('Motor arızası', (
         P('fault.left', 'Sol motorda kalan itki', 1.0, 0, 1, 0.05, hint='0: durmuş, 0.4: pervaneye ot dolanmış, 1: sağlam'),
         P('fault.right', 'Sağ motorda kalan itki', 1.0, 0, 1, 0.05),

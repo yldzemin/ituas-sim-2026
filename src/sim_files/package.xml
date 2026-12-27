@@ -24,6 +24,12 @@
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
 
+  <!-- basic_scripts/otonom.py -->
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+
   <exec_depend>water_physics</exec_depend>
   <exec_depend>sim_control</exec_depend>
 

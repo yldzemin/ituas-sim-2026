@@ -90,9 +90,13 @@ def attempt(folder, script, limit):
     monitor.close()
     result = judge.judge
     tables = [{'name': t.title, 'points': t.points, 'most': t.most, 'counts': t.counts} for t in result.tables()]
-    out = {'points': round(result.points, 1), 'most': result.most, 'time': round(result.elapsed, 1), 'hits': sum(e.text.startswith('Çarpma') for e in result.events),
-           'upset': result.upset, 'result': reason or 'Durduruldu', 'wall': round(time.monotonic() - began, 1),
-           'track': [[round(float(v), 2) for v in row[:4]] for row in result.track], 'tables': tables, 'events': [[round(e.time, 1), e.text] for e in result.events]}
+    out = {
+        'points': round(result.points, 1), 'most': result.most, 'time': round(result.elapsed, 1), 'upset': result.upset,
+        'hits': sum(e.text.startswith('Çarpma') for e in result.events), 'result': reason or 'Durduruldu',
+        'wall': round(time.monotonic() - began, 1), 'tables': tables,
+        'events': [[round(e.time, 1), e.text] for e in result.events],
+        'track': [[round(float(v), 2) for v in row[:4]] for row in result.track],              # an, x, y, yon
+    }
     with open(os.path.join(folder, RESULT), 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
 

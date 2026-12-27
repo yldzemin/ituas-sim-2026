@@ -16,6 +16,7 @@ Sol menüde altı başlık vardır: **Sim**, **Scripts**, **Topicler**, **3B gö
 - Başlığa tıklayınca bölümler açılıp kapanır. Bir bölüm seçin, istediğiniz etkileri tikleyin. Ayarın üstüne gelince açıklaması görünür.
 - Fizik ve sensör ayarları anında uygulanır. **Ortam** ve **Parkurlar** sekmeleri simülasyon yeniden başlatılınca geçerli olur; panel bunu hatırlatır.
 - Hazır ayar seçince ortam ve hava değişir. Tekneye ve bilgisayara ait ayarlar (ek yük, motor, direnç çarpanları, pencere) olduğu gibi kalır. Seçtiğiniz parkur da kalır, hazır ayar parkursuz değilse.
+- **Acil durdur** (üst çubuk) motorların enerjisini keser, yeniden basınca geri verir.
 - **Kaydet…** yalnızca değiştirdiğiniz ayarları yazar. Dosya `config:=/yol/ayarim.yaml` ile de kullanılabilir:
 
   ```yaml
@@ -83,7 +84,7 @@ RViz2'nin yaptığı işi panelin içinde yapar. Soldaki listeden görmek istedi
 
 **Sim → Parkurlar**'dan seçilen parkurda koşuyu puanlar. Simülasyon panelden de terminalden de açılmış olabilir; sayfa açık değilken de sayar.
 
-- **Harita:** Geçilen kapılar kalın yeşil, kalanlar kesik çizgidir. Çarpmalar ve parkurdan çıkışlar çarpıyla işaretlenir. Tekerlek yakınlaştırır, sürükleyince kayar, çift tıklayınca tamamı görünür; şamandıranın üstüne gelince adı yazar.
+- **Harita:** Geçilen kapılar kalın yeşil, kalanlar kesik çizgidir. Çarpmalar ve parkurdan çıkışlar çarpıyla işaretlenir. Tekerlek yakınlaştırır, sürükleyince kayar, çift tıklayınca tamamı görünür; şamandıranın üstüne gelince adı, boş yerde `/odom` konumu, enlem ve boylam yazar. GPS noktaları baklava biçimindedir.
 - **Çizelge:** Ölçülen değer ve puanı. Satırın üstüne gelince neye göre ölçüldüğü görünür. **jüri** yazanları simülasyon ölçemez, `–` puanın görev bitince belli olacağını gösterir.
 - **Süre** motorlar ilk döndüğünde başlar.
 - **Yeni deneme** dünyayı başa alır. Tekne başa her dönüşünde yeni bir deneme açılır, eskilerin sonucu listede kalır.
@@ -150,13 +151,14 @@ Gazebo'nun kusursuz verisi `/raw/...` konularına gelir. `sensors` node'u seçil
 | Dosya | Sınıflar | Görevi |
 |---|---|---|
 | `parameters.py` | `Parameter`, `Group`, `Section`, `Catalog` | Ayarların yapı taşları: tür, sınır, birim, açıklama |
-| `catalog.py` | `CATALOG` | 188 ayarın listesi. Panel, launch ve ayar dosyaları hep buradan okur |
+| `catalog.py` | `CATALOG` | 198 ayarın listesi. Panel, launch ve ayar dosyaları hep buradan okur |
 | `config.py` | `SimulationConfig` | Doğrulama, dosyaya kaydetme, hazır ayarlar |
 | `world.py` | `WorldBuilder`, `Environment`, `Pond`, `RobotBuilder` | Seçimlerden Gazebo'nun world ve tekne dosyalarını üretir |
 | `course.py` | `Course`, `Icmtc`, `Njord`, `Teknofest`, `Buoy` | Parkurlar ve şamandıra türleri |
 | `judge.py` | `Judge`, `Referee`, `Gate`, `Border`, `Hit` | Hakem: kapı, çarpma, çıkma, süre. `Referee` ROS mesajlarını ona çevirir |
 | `rules/` | `TeknofestJudge`, `NjordJudge`, `GateJudge`… | Her yarışmanın puanlaması |
 | `sdf.py` | `Pose` | Konum hesabı ve Gazebo dosyalarının yapı taşları |
+| `batch.py` | `launch`, `attempt`, `summary` | Bir scripti farklı yerleşimlerde art arda dener, hakemin puanlarını toplar |
 | `launcher.py` | `Session`, `SimulationProcess`, `RecorderProcess` | Programları başlatır, durdurur, geride süreç bırakmaz |
 | `gazebo.py` | `GazeboLink` | Çalışan simülasyondan okur, ayar gönderir |
 | `ros_topics.py` | `TopicMonitor`, `Topic`, `Reader` | ROS 2 topiclerini bulur, dinler, hızlarını ölçer, yayın yapar |
@@ -319,3 +321,5 @@ colcon test-result --verbose
 ```
 
 Derlemeden, daha hızlı: `python3 -m pytest src/sim_control/test`
+
+Bunlar Gazebo'yu açmaz. Gazebo ile kısa bir deneme (derledikten sonra, 1-2 dakika): `python3 src/sim_control/test/gazebo_deneme.py`. GitHub her push'ta ikisini de temiz bir bilgisayarda çalıştırır.

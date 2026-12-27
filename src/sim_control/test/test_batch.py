@@ -84,7 +84,7 @@ def seen(module, *buoys):
 
 
 def pilot(module, buoys, at=(0.0, 0.0), yaw=0.0):
-    self = SimpleNamespace(map=seen(module, *buoys), at=np.array(at), yaw=yaw)
+    self = SimpleNamespace(map=seen(module, *buoys), at=np.array(at), yaw=yaw, chosen=None)
     for name in ('GATE', 'SIDE', 'NEAR'):
         setattr(self, name, getattr(module.Pilot, name))
     return self

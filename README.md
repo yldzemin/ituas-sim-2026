@@ -276,7 +276,7 @@ Gölet modeli, 2025 reposundaki `parkur12.dae` (OpenStreetMap'ten alınmış ara
 
 ## 📌 Notlar
 
-1. **Kurulum Docker ile yapılmalı.** `kurulum/` altındaki scriptler şu an her şeyi doğrudan bilgisayarın kendisine kuruyor. Hedef, aynı ortamın Docker ile kurulması.
+1. **Kurulum Docker ile yapılmalı.** Kalıbı hazır: `bash kurulum/docker_calistir.sh` ilk seferde kurar, sonra paneli açar. GitHub'daki testler de bu kalıpta çalışır; pencereleri bir bilgisayarda henüz denenmedi.
 2. **Her kodun kütüphaneleri bağımsız olmalı.** Bir kod, başka bir kodun kurduğu ya da bilgisayara elle kurulmuş bir kütüphaneye güvenmemeli; ihtiyaç duyduğu kütüphaneleri kendisi tanımlamalı.
 
 Burada kendime not alacağım ilerde README'yi düzenlerim.

@@ -105,7 +105,8 @@ class Pilot(Node):
         self.past = deque(maxlen=100)         # (an, yer, yukseklik, donus): bulut gec gelse de o anki yer bilinsin
         self.shift = None                     # GPS'in yerel ekseni ile /odom arasindaki fark, m
         self.map, self.picture, self.focal = BuoyMap(), None, None
-        self.route, self.step = self.read_route(), 0
+        self.route, self.step = self.read_route(), 0           # GPS noktalari; siradakinin sirasi
+        self.search = self.chosen = None      # hedefin aranacagi yer; bulunan hedef
         self.manual, self.heard, self.done = False, None, False
         latest = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)            # yetisemezse eskisini atlar
         self.create_subscription(Odometry, '/odom', self.on_odom, 10)
@@ -227,9 +228,9 @@ class Pilot(Node):
             return None
         target = min(self.map.of(self.target), key=lambda b: math.dist(b.at, self.at), default=None)
         if target is None:
-            way = places[-1] - self.at if self.step == len(places) - 1 else np.array([math.cos(self.yaw), math.sin(self.yaw)])
-            self.search = getattr(self, 'search', None) or tuple(places[-1] + 14.0 * way / max(np.linalg.norm(way), 1e-6))
-            return np.array(self.search) if math.dist(self.search, self.at) > self.NEAR else None
+            if self.search is None:
+                self.search = places[-1] + 14.0 * np.array([math.cos(self.yaw), math.sin(self.yaw)])
+            return self.search if math.dist(self.search, self.at) > self.NEAR else None
         if math.dist(target.at, self.at) < 1.15:               # pruva 0,7 m onde, hedefin yaricapi 0,32 m
             return None
         self.chosen = target
@@ -238,7 +239,7 @@ class Pilot(Node):
     def clear(self, heading, reach):
         """Bu yonde en yakin engele kadar gidilebilecek yol, m"""
         way = np.array([math.cos(heading), math.sin(heading)])
-        things = [(b.at, b.radius) for b in self.map.buoys if b.seen > 2 and b is not getattr(self, 'chosen', None)]
+        things = [(b.at, b.radius) for b in self.map.buoys if b.seen > 2 and b is not self.chosen]
         spots = np.array([a for a, _ in things] + list(self.map.shore)).reshape(-1, 2) - self.at
         sizes = np.array([r for _, r in things] + [0.3] * len(self.map.shore))
         along, across = spots @ way, np.abs(spots[:, 1] * way[0] - spots[:, 0] * way[1])
@@ -260,7 +261,7 @@ class Pilot(Node):
             return
         away = math.dist(goal, self.at)
         # Kapinin ardina da bakilir: hemen arkasindaki engelden kacmak icin gec kalinmasin
-        wanted, reach = math.atan2(*(goal - self.at)[::-1]), min(9.0, away) if hasattr(self, 'chosen') else 9.0
+        wanted, reach = math.atan2(*(goal - self.at)[::-1]), 9.0 if self.chosen is None else min(9.0, away)
         best = None
         for turn in np.radians(np.arange(-90, 91, 6)):
             free = self.clear(wanted + turn, reach)
