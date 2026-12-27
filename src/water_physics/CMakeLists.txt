@@ -45,6 +45,7 @@ add_library(ItuasHydro SHARED
   src/hydro/HullModel.cc
   src/hydro/BoatModel.cc
   src/hydro/BuoyModel.cc
+  src/hydro/Encounter.cc
 )
 target_link_libraries(ItuasHydro PUBLIC Eigen3::Eigen)
 target_compile_options(ItuasHydro PRIVATE -O2 -fopenmp-simd -Wall -Wextra)
@@ -52,8 +53,10 @@ target_compile_options(ItuasHydro PRIVATE -O2 -fopenmp-simd -Wall -Wextra)
 add_library(ItuasWaterWorld SHARED src/gazebo/WaterWorld.cc)
 add_library(ItuasBoatHydro SHARED src/gazebo/BoatHydro.cc)
 add_library(ItuasBuoy SHARED src/gazebo/Buoy.cc)
+add_library(ItuasVessel SHARED src/gazebo/Vessel.cc)
+add_library(ItuasTouch SHARED src/gazebo/Touch.cc)
 add_library(ItuasWaterSurface SHARED src/gazebo/WaterSurface.cc)
-foreach(PLUGIN ItuasWaterWorld ItuasBoatHydro ItuasBuoy ItuasWaterSurface)
+foreach(PLUGIN ItuasWaterWorld ItuasBoatHydro ItuasBuoy ItuasVessel ItuasTouch ItuasWaterSurface)
   target_compile_options(${PLUGIN} PRIVATE -O2 -Wall -Wextra)
   target_link_libraries(${PLUGIN} PRIVATE
     ItuasHydro
@@ -106,7 +109,7 @@ foreach(PLUGIN USVWind WaveVisual)
   )
 endforeach()
 
-install(TARGETS ItuasHydro ItuasWaterWorld ItuasBoatHydro ItuasBuoy ItuasWaterSurface
+install(TARGETS ItuasHydro ItuasWaterWorld ItuasBoatHydro ItuasBuoy ItuasVessel ItuasTouch ItuasWaterSurface
   Waves PolyhedraBuoyancyDrag USVWind WaveVisual
   DESTINATION lib)
 

@@ -7,7 +7,7 @@ ITU-ASTEAM'in 2026 sezonu simülasyon reposu.
 | Klasör | Açıklama |
 |---|---|
 | [`kurulum/`](kurulum/README.md) | Ubuntu 24.04'e ROS 2 Jazzy, Gazebo Harmonic ve gerekli kütüphaneleri kuran ve kurulu yazılımları tarayan scriptler |
-| `src/sim_files/` | Tekne modeli (URDF), İTÜ göleti, TEKNOFEST parkuru ve launch dosyası |
+| `src/sim_files/` | Tekne modeli (URDF), İTÜ göleti, yarışma parkurları (Mısır, Norveç, TEKNOFEST) ve launch dosyası |
 | [`src/water_physics/`](src/water_physics/README.md) | Su fiziği: kaldırma, dalga, akıntı, rüzgâr, direnç, pervane ve yüzen şamandıralar |
 | [`src/sim_control/`](src/sim_control/README.md) | Kontrol paneli, hazır ayarlar ve sensör kirlilikleri |
 
@@ -57,7 +57,7 @@ En kolayı kontrol panelidir:
 ros2 run sim_control panel
 ```
 
-Ortamı, dalgayı, akıntıyı, rüzgârı, sürtünmeyi ve sensör kirliliklerini tikleyip **Başlat**'a basın. Fizik ve sensör ayarları simülasyon çalışırken anında uygulanır. Ortam sekmesindekiler (gölet, parkur, tekne, takılı sensörler) simülasyon yeniden başlatılınca geçerli olur.
+Ortamı, dalgayı, akıntıyı, rüzgârı, sürtünmeyi ve sensör kirliliklerini tikleyip **Başlat**'a basın. Fizik ve sensör ayarları simülasyon çalışırken anında uygulanır. Ortam ve Parkurlar sekmelerindekiler (gölet, tekne, takılı sensörler, parkur) simülasyon yeniden başlatılınca geçerli olur.
 
 | Sol menü | Ne işe yarar |
 |---|---|
@@ -65,6 +65,8 @@ Ortamı, dalgayı, akıntıyı, rüzgârı, sürtünmeyi ve sensör kirlilikleri
 | **Scripts** | `basic_scripts` klasöründeki `.py`, `.cpp` ve `.sh` dosyalarını çalıştırır, durdurur, çıktısını gösterir |
 | **Topicler** | İstediğiniz kadar ROS 2 topicini yan yana canlı izletir: kamera, lidar, grafikler, bütün alanlar |
 | **3B görünüm** | RViz gibi: tekne, lidar, kamera, TF, gidilen yol ve kendi yayınladığınız işaretler tek sahnede |
+| **Hakem** | Yarışma parkurunda kapıları, çarpmaları, parkurdan çıkmaları ve süreyi sayar, puanı hesaplar |
+| **Kayıtlar** | Sensör verisini diske kaydeder, sonradan grafik, görüntü ve 3B olarak izletir. Gerçek teknenin kayıtlarını da açar |
 
 Ayrıntıları [`sim_control`](src/sim_control/README.md#panel) sayfasında.
 
@@ -93,7 +95,7 @@ Kapatmak için terminalde `Ctrl+C`.
 Ayarlar komutun sonuna `isim:=değer` olarak eklenir ve hazır ayarın üstüne yazar:
 
 ```bash
-ros2 launch sim_files start_sim.launch.py course:=true wave_height:=0.15 wind_speed:=5 wind_dir:=90
+ros2 launch sim_files start_sim.launch.py course:=teknofest wave_height:=0.15 wind_speed:=5 wind_dir:=90
 ```
 
 | Argüman | Varsayılan | Açıklama |
@@ -103,7 +105,8 @@ ros2 launch sim_files start_sim.launch.py course:=true wave_height:=0.15 wind_sp
 | `panel` | `false` | Kontrol panelini de açar |
 | `gui` | `true` | `false`: Gazebo penceresi açılmaz, sensörler yine yayınlanır |
 | `environment` | `golet` | `golet` ya da `acik_su` |
-| `course` | `false` | TEKNOFEST parkuru |
+| `course` | `false` | Parkur: `misir`, `norvec` ya da `teknofest`. `false` parkuru kaldırır |
+| `task` | `1`, `9.2` | Parkurun görevi. Norveç: `1`, `2`, `3.1`, `3.2`, `4.1`, `4.2`. Mısır: `9.2`, `9.3`, `9.4`, `9.5` |
 | `boat` | `ship` | `ship` (2026 teknesi) ya da `boat_2025` |
 | `wave_height` | `0` | Dalga yüksekliği (m) |
 | `wave_period` | `2` | Dalga periyodu (s) |
@@ -115,6 +118,7 @@ ros2 launch sim_files start_sim.launch.py course:=true wave_height:=0.15 wind_sp
 | `wave_gain` | | Eski dalga şiddeti çarpanı. Yükseklik = 0,04 × `wave_gain` × `wave_period`² (periyot verilmezse 3 s) |
 | `nvidia` | `auto` | Hibrit laptopta Gazebo NVIDIA kartında çalışsın mı (`auto` / `true` / `false`) |
 | `world` | `itu_golet.sdf` | Başka bir world dosyasının tam yolu |
+| `record` | `false` | `true`: bütün topicleri kaydeder. Kayıt panelin **Kayıtlar** sayfasında açılır |
 | `controller` | `false` | `ship_controller` node'unu başlatır (kontrolcü yazılana kadar `false` kalmalı) |
 
 Eksenler: x doğu, y kuzey, z yukarı. Yönler hep gidilen tarafı gösterir: 0° doğu, 90° kuzey.
@@ -130,7 +134,58 @@ ros2 param dump /disturbance                            # bütün fizik ayarlar�
 
 Eski adlar da (`wave_gain`, `wave_period`, `current_x`, `current_y`) çalışır.
 
-### 5. Tekneyi hareket ettirme
+### 5. Parkurlar
+
+Panelde **Parkurlar** sekmesinden seçilir. Tekne parkurun başlangıcında durur.
+
+```bash
+ros2 launch sim_files start_sim.launch.py course:=norvec task:=3.1
+ros2 launch sim_files start_sim.launch.py course:=misir task:=9.3 environment:=acik_su
+```
+
+| Parkur | İçinde ne var | Ne kadar gerçek? |
+|---|---|---|
+| **Mısır** (ICMTC) | Dört görev, aşağıda | Görevler 2026 kural kitabından (bölüm 9.2-9.5). Kitap çok az ölçü veriyor, gerisi şekillerinden tahmin |
+| **Norveç** (Njord Challenge) | Altı görev, aşağıda | 2027 yerleşimi 2027 başında yayınlanacak. Yerler 2025 el kitabından, şamandıraların boyu ve renkleri 2027 el kitabından |
+| **TEKNOFEST** | 74 şamandıra (12 engel, 3 hedef) ve iskele | 2025 modelinden. 2026 şartnamesinde sınır şamandıraları turuncu, engeller sarı ve ikisi de 30 cm çapında; burada sınır yeşil, çap 60 cm. GPS noktaları yok |
+
+| Görev | Norveç |
+|---|---|
+| `1` | 17 GPS noktası, sonra 10 kırmızı-yeşil kapı |
+| `2` | Yön işaretleri. Noktalar arasındaki düz çizgi bilerek tehlikenin üstünden geçer, işaretleri okumak gerekir |
+| `3.1` | Engel tekne sancaktan dik gelir |
+| `3.2` | Engel tekne karşıdan paralel gelir, ansızın döner |
+| `4.1`, `4.2` | 2 m'lik yere ve 4 m'lik yere yanaşma. Etiketler ArUco `DICT_4X4_50`, siyah karenin kenarı 18 cm |
+
+| Görev | Mısır |
+|---|---|
+| `9.2` | Boğaz: iki kapıdan geçiş |
+| `9.3` | Kıvrımlı kanal. Sarı şamandıralar korunan canlılardır, değilmez |
+| `9.4` | Dört levhadan doğru işaretliye 1 m yaklaşma. Hangisinin aranacağını panelden seçin, kitap yazmıyor |
+| `9.5` | Dört gemiden kırmızı olanı bulma. Su jeti simülasyonda yok |
+
+- **Norveç görev numaraları** 2025 el kitabındandır. 2027'de `1` ve `2` tek görev oldu, engel tekne 2., yanaşma 3. görev. 4. görev bunların karışımı olacak ve yarışmada açıklanacak.
+- **GPS noktaları** başlatınca `~/.ros/ituas/parkur_noktalari.yaml` dosyasına yazılır (enlem, boylam ve `/odom` konumu). Gölette göletin, açık suda yarışmanın yapıldığı yerin koordinatlarıdır.
+- **Engel tekne** 2,5 knot'la gider ve siz rotanızı değiştirmezseniz size çarpar. Tekneyi başlangıca geri getirince o da başa döner. Açısı ve yeri her başlatmada değişir; aynı karşılaşmayı tekrar denemek için **Rastgelelik tohumu**'na bir sayı verin.
+- **Mısır'ın çekme testinin** (9.1) parkuru yoktur. Levhalar ve gemiler yerinde sabit durur.
+- Kurallarda yazmayan, tahminle konan ölçüler: iskelenin ve etiketlerin yüksekliği, etiketlerin türü, engel teknenin şekli, ara noktalardaki küçük şamandıraların boyu; Mısır'da şamandıraların, levhaların ve gemilerin boyu ve araları.
+- Yeni yerleşim yayınlanınca yalnızca `src/sim_files/worlds/maps/` altındaki `misir/` ve `norvec/` dosyalarını değiştirmek yeter.
+
+Kaynaklar: [Njord 2027 el kitabı](https://njord.gitbook.io/2026), [Njord 2025 el kitabı](https://cdn.prod.website-files.com/5d2cc41999a6902b5b3973b6/6763efe11da628172f67506d_Team%20handbook%20NJORD%202025.pdf), ICMTC 2026 kural kitabı (ASVC, bölüm 9), [TEKNOFEST 2026 şartnamesi](https://cdn.teknofest.org/media/upload/userFormUpload/2026_%C4%B0nsans%C4%B1z_Deniz_Araci_%C5%9Eartnamesi_ENG_18_05__.._gfJNN.pdf) (sayfa 17-27).
+
+### 6. Hakem
+
+Parkurlu bir simülasyon çalışırken panelin **Hakem** sayfası koşuyu yarışma kurallarına göre puanlar: haritada geçilen kapılar, teknenin izi ve çarpmalar, altında puan çizelgesi ve olay listesi. **Yeni deneme** dünyayı başa alır. Kaydedilmiş bir koşu da aynı şekilde puanlanır.
+
+| Yarışma | Hesaplanan puan | Hesaba girmeyen |
+|---|---|---|
+| **TEKNOFEST** | 255: 1. parkur 55, 2. parkur 100, 3. parkur 100 | Hedef rengini İHA ile bulma (45), rapor ve dosya teslimi |
+| **Norveç** | Görev `1` 6, `2` 3, `3.1` ve `3.2` 3, `4.1` ve `4.2` 5 | Jürinin karar verdiği ölçütler: iletişim, yumuşak dönüş gibi |
+| **Mısır** | Yok. Kapı, çarpma, çıkma, mesafe ve süre sayılır | Kural kitabı 1000 puanın görevlere nasıl dağıldığını yazmıyor |
+
+Kuralların sayı vermediği yerlerde sınırları biz seçtik; bunlar yarışmanın değil bizim ölçümüzdür. Ayrıntısı [`sim_control`](src/sim_control/README.md#hakem) sayfasında.
+
+### 7. Tekneyi hareket ettirme
 
 Simülasyon açıkken klavyeyle kontrol: panelde **Scripts → wasd.cpp → Çalıştır**, sonra çıktı penceresine tıklayıp tuşlara basın. Ya da yeni bir terminalde:
 
@@ -159,7 +214,7 @@ ros2 topic pub --once /model/boat/joint/right_prop_joint/cmd_thrust std_msgs/msg
 
 Son verilen itki geçerli kalır; durdurmak için iki motora da `{data: 0.0}` gönderin. Sınır motor başına ±30 N'dur.
 
-> **Devrilme:** Motorlar gövdenin epey altında olduğu için tam gazda kalkarken burun 20° kadar kalkar. Modeldeki tekne yalnızca 5,2 kg'dır; bir engele hızlı çarpınca devrilebilir. Gerçek tekne daha ağırsa farkı panelde **Motor ve yük → Ek yük** bölümünden ekleyin (ya da `set:="payload.mass=15"`). 10 kg'ın üzerinde tekne çok daha zor devrilir.
+> **Devrilme:** Motorlar gövdenin epey altında olduğu için tam gazda kalkarken burun 20° kadar kalkar. Modeldeki tekne yalnızca 5,2 kg'dır ve bir şamandıraya 2 m/s ile çarpınca devrilir. Takım raporundaki 32 kg'lık tekneyi denemek için farkı ekleyin: `set:="payload.mass=26.8 payload.x=-0.04 payload.y=0 payload.z=-0.02"` (panelde **Motor ve yük → Ek yük**). Bu ağırlıkta tekne tam gazda (1,9 m/s) çarpınca da devrilmedi.
 
 | Topic | İçerik |
 |---|---|
@@ -171,8 +226,9 @@ Son verilen itki geçerli kalır; durdurmak için iki motora da `{data: 0.0}` g�
 | `/gps/fix` | GPS |
 | `/joint_states`, `/tf` | Eklem durumları ve dönüşümler |
 | `/raw/...` | Aynı verilerin bozulmamış hâli (`/raw/odom`, `/raw/scan` gibi). Algoritmanın sonucunu gerçekle karşılaştırmak için |
+| `/raw/contacts`, `/raw/otter/odom` | Teknenin o an değdiği cisimler ve engel teknenin yeri. Gerçek teknede böyle bir sensör yoktur, hakem kullanır |
 
-### 6. Sorun giderme
+### 8. Sorun giderme
 
 | Belirti | Çözüm |
 |---|---|
@@ -184,7 +240,7 @@ Son verilen itki geçerli kalır; durdurmak için iki motora da `{data: 0.0}` g�
 | Simülasyon gerçek zamandan yavaş | Panelde Ortam sekmesinden **Ağaç ve binalar** tikini kaldırın ya da `gui:=false` kullanın. |
 | `No module named 'PyQt5'` (panel açılmıyor) | 2. adımdaki `rosdep install` komutunu yeniden çalıştırın. |
 
-### 7. Veri kaynakları
+### 9. Veri kaynakları
 
 Gölet modeli, 2025 reposundaki `parkur12.dae` (OpenStreetMap'ten alınmış arazi, kıyı ve binalar) ile uydu görüntüsünden `src/sim_files/tools/golet_uret.py` ile üretildi. Harita verisi © [OpenStreetMap katkıcıları](https://www.openstreetmap.org/copyright), ODbL lisansı. Suyun derinliği bilinmiyor, 2,9 m kabul edildi.
 

@@ -1,0 +1,15 @@
+# ICMTC, gorev 9.4: isaretlerden dogru olani bul, 1 m ya da daha yakinina git.
+# Kaynak: 2026 kural kitabi (10. ICMTC, Autonomous Surface Vehicle Challenge). Yaris yeri: Kahire, Ayn as Sirah golu.
+# Kitap yalnizca levhalarin boyunu (1-2.5 m) verir. Yerleri sekildeki siradadir; araliklari, tabelanin boyu ve
+# yuksekligi tahmindir. Hangisinin hedef oldugu kitapta yazmaz: panelden secilir. Levhalar yerinden kimildamaz.
+# x: cizimin sagi, y: yukarisi; birim m, acilar derece.
+origin: [30.00972, 31.25222]
+place:
+  golet: [0, -8, 0]
+  acik_su: [0, 0, 0]
+start: [0, 0, 90]
+boards:                       # x y ve isaretin baktigi yon
+  yesil_carpi: [-5.5, 10.0, -90]
+  kirmizi_hilal: [-1.8, 13.0, -90]
+  kirmizi_yildiz: [2.2, 10.8, -90]
+  siyah_carpi: [6.0, 13.7, -90]

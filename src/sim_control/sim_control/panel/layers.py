@@ -4,7 +4,6 @@ Yeni bir mesaj turunu gostermek icin TopicLayer'dan bir sinif turetin, show() ya
 Katmanlar her seyi dunyaya (cerceve agacinin kokune) gore saklar; bakis hangi cerceveden olursa olsun kaymaz.
 """
 import math
-import time
 from collections import deque
 
 import numpy as np
@@ -177,7 +176,7 @@ class TopicLayer(Layer):
     def __init__(self, world, name, settings=None):
         super().__init__(world, settings)
         self.name, self.reader = name, None
-        self.waiting, self.last, self.odd_clock = deque(maxlen=200), None, False
+        self.waiting, self.last, self.odd_clock = deque(), None, False
         self.listen(True)
 
     @classmethod
@@ -237,8 +236,8 @@ class TopicLayer(Layer):
             self.odd_clock = False
             return matrix
         except NotYet:
-            apart = abs(seconds(header.stamp) - self.world.frames.latest(frame))
-            if apart < 5.0 and time.monotonic() - arrived < self.PATIENCE:
+            apart, monitor = abs(seconds(header.stamp) - self.world.frames.latest(frame)), self.world.monitor
+            if apart < 5.0 and monitor.flowing and monitor.now() - arrived < self.PATIENCE:
                 raise
             self.odd_clock = apart >= 5.0
             try:
@@ -305,7 +304,7 @@ class PointsLayer(TopicLayer):
 
     def update(self):
         super().update()
-        self.sweeps.expire(time.monotonic(), self.settings['keep'])
+        self.sweeps.expire(self.world.monitor.now(), self.settings['keep'])
         self.shapes = self.sweeps.shapes()
 
     def _style(self, points, values):
@@ -390,7 +389,7 @@ class TrackLayer(TopicLayer):
 
     def reset(self):
         super().reset()
-        self.since = time.monotonic()         # yol bundan sonra gelenlerden olusur
+        self.since = self.world.monitor.since()                # yol bundan sonra gelenlerden olusur
         self.times, self.points, self.start, self.end = np.zeros(1024), np.zeros((1024, 3)), 0, 0
         self.line, self.arrow = Shape(STRIP, size=2.5), mesh(meshes.ARROW)
 
@@ -585,7 +584,7 @@ class MarkerLayer(TopicLayer):
 
     def update(self):
         self.waiting.extend((a, m) for a, message in self.take() for m in getattr(message, 'markers', [message]))
-        now, held = time.monotonic(), {}      # held: konumu henuz bilinmeyenler, anahtar -> [(an, Marker)]
+        now, held = self.world.monitor.now(), {}               # held: konumu henuz bilinmeyenler, anahtar -> [(an, Marker)]
         problem = '' if self.waiting else self.problem
         for arrived, marker in self.waiting:
             key = marker.ns, marker.id
@@ -597,7 +596,7 @@ class MarkerLayer(TopicLayer):
             else:
                 try:
                     matrix = self._place(arrived, marker.header)
-                    ends = now + seconds(marker.lifetime) if seconds(marker.lifetime) > 0 else math.inf
+                    ends = arrived + seconds(marker.lifetime) if seconds(marker.lifetime) > 0 else math.inf
                     self.markers[key] = [marker, *self._shapes(marker, matrix), ends]
                     held.pop(key, None)       # beklemekte olan daha eskiydi
                 except NotYet:

@@ -1,0 +1,19 @@
+# ICMTC, gorev 9.3: kirmizi-yesil kapilarla cevrili kivrimli kanali, sarilara ve kenarlara degmeden gec.
+# Kaynak: 2026 kural kitabi (10. ICMTC, Autonomous Surface Vehicle Challenge). Yaris yeri: Kahire, Ayn as Sirah golu.
+# Kitap: en 2-3 m, ayni siradakiler arasi 1-2 m, boy 20-30 m. Sekildeki 10 cift bu boya yetmez: sekildeki egri 22 m'ye
+# acildi ve 12 kapi kondu; en 2.5 m. Metinde gecen "duran tekneler" sekilde yok, burada da yok.
+# x: cizimin sagi, y: yukarisi; birim m, acilar derece.
+origin: [30.00972, 31.25222]
+place:
+  golet: [-4, -8, 0]
+  acik_su: [0, 0, 0]
+start: [0, 0, 64.9]
+buoys:
+  kirmizi: [[-0.41, 2.08], [0.71, 3.99], [1.86, 5.6], [2.96, 7.28], [4.63, 9.06], [7.01, 9.95], [8.69, 10.3],
+            [10.57, 11.17], [13.41, 11.05], [15.44, 9.41], [16.58, 7.73], [17.7, 6.64]]
+  yesil: [[1.86, 1.02], [2.75, 2.56], [3.93, 4.19], [5.02, 5.87], [6.06, 7.0], [7.4, 7.48], [9.61, 7.98],
+          [11.36, 8.8], [12.42, 8.75], [13.46, 7.89], [14.55, 6.26], [16.29, 4.57]]
+  sari: [[3.37, 5.07], [6.11, 9.22], [8.89, 8.48], [11.74, 9.61], [15.65, 7.93]]
+judge:                        # hakem. sides: kapinin solundaki ve sagindaki renk; channel: yanlardan cikmak da sayilir
+  sides: [kirmizi, yesil]
+  channel: true

@@ -6,9 +6,12 @@ Ornekler:
   ros2 launch sim_files start_sim.launch.py panel:=true                       kontrol paneliyle
   ros2 launch sim_files start_sim.launch.py config:=yaris_gunu                hazir ayar (sim_control/presets)
   ros2 launch sim_files start_sim.launch.py config:=/yol/ayarim.yaml          panelden kaydedilen dosya
-  ros2 launch sim_files start_sim.launch.py course:=true wave_height:=0.15 wind_speed:=5
+  ros2 launch sim_files start_sim.launch.py course:=teknofest wave_height:=0.15 wind_speed:=5
+  ros2 launch sim_files start_sim.launch.py course:=norvec task:=3.1            Njord gorevleri: 1, 2, 3.1, 3.2, 4.1, 4.2
+  ros2 launch sim_files start_sim.launch.py course:=misir task:=9.3 environment:=acik_su       ICMTC gorevleri: 9.2-9.5
   ros2 launch sim_files start_sim.launch.py set:="force.lift=false lidar.noise.enabled=true"
   ros2 launch sim_files start_sim.launch.py gui:=false                        penceresiz
+  ros2 launch sim_files start_sim.launch.py record:=true                      butun topicleri kaydet (panel: Kayitlar)
   ros2 launch sim_files start_sim.launch.py nvidia:=false     (hibrit laptopta dahili GPU'yu kullan)
 Calisirken: panel ya da  ros2 param set /disturbance waves.height 0.3,  ros2 param set /sensors lidar.noise.enabled true
 """
@@ -17,6 +20,7 @@ import os
 import subprocess
 import tempfile
 
+import yaml
 from ament_index_python.packages import (get_package_prefix,
                                          get_package_share_directory,
                                          PackageNotFoundError)
@@ -30,11 +34,11 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+POINTS = os.path.expanduser('~/.ros/ituas/parkur_noktalari.yaml')
 # Kisa argumanlar -> ayar anahtarlari (tamami: sim_control/catalog.py)
 SHORTCUTS = {
     'gui': 'world.window',
     'environment': 'world.environment',
-    'course': 'world.course',
     'boat': 'world.boat',
     'wind_speed': 'wind.speed',
     'wind_dir': 'wind.direction',
@@ -42,6 +46,7 @@ SHORTCUTS = {
     'wave_period': 'waves.period',
     'wave_dir': 'waves.direction',
 }
+COURSES = {'misir': 'world.course_egypt', 'norvec': 'world.course_norway', 'teknofest': 'world.course'}
 # (ayar, ROS konusu, ROS turu, Gazebo turu)
 SENSORS = [
     ('world.lidar', '/scan', 'sensor_msgs/msg/LaserScan', 'gz.msgs.LaserScan'),
@@ -69,6 +74,11 @@ def load_config(context):
     for name, key in SHORTCUTS.items():
         if given(name):
             config[key] = given(name)
+    if given('course'):
+        config.update(dict.fromkeys(COURSES.values(), False))
+        config[COURSES.get(given('course'), 'world.course')] = given('course') in COURSES or given('course')
+    if given('task'):
+        config['world.egypt_task' if config['world.course_egypt'] else 'world.norway_task'] = given('task')
     if given('wind_gust') and config['wind.speed'] > 0.0:
         config['wind.gust'] = min(0.6, number('wind_gust') / config['wind.speed'])
     if given('wave_gain'):                    # eski dalga siddeti: Pierson-Moskowitz carpani
@@ -83,7 +93,7 @@ def load_config(context):
 
 
 def write_beside(base, name, text):
-    """Gecici dosyayi temel world'un yanina yazar ki icindeki goreli yollar (orn. maps/*.dae) bozulmasin.
+    """Gecici dosyayi temel world'un yanina yazar ki icindeki goreli yollar bozulmasin.
     Adinda surec numarasi vardir: ayni anda acilan iki simulasyon birbirinin dosyasini ezmez"""
     folder = os.path.dirname(os.path.abspath(base))
     if not os.access(folder, os.W_OK):
@@ -92,6 +102,12 @@ def write_beside(base, name, text):
     with open(out, 'w') as f:
         f.write(text)
     return out
+
+
+def save_points(points):
+    os.makedirs(os.path.dirname(POINTS), exist_ok=True)
+    with open(POINTS, 'w', encoding='utf-8') as f:
+        yaml.safe_dump(points, f, allow_unicode=True, sort_keys=False, default_flow_style=None)
 
 
 def remove(paths):
@@ -145,7 +161,7 @@ def launch_gazebo(context, world_file, gui):
     ]
 
 
-def make_bridge(config):
+def make_bridge(config, course):
     """Sensorler /raw/... altina gelir, sensor node'u isleyip asil adiyla yayinlar.
     world.sensor_effects kapaliysa node aradan cikar ve kopru dogrudan asil adla yayinlar."""
     topics = [
@@ -153,6 +169,7 @@ def make_bridge(config):
         '/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
         '/model/boat/odometry@nav_msgs/msg/Odometry[gz.msgs.Odometry',
         '/model/boat/pose@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V',
+        '/model/boat/contacts@ros_gz_interfaces/msg/Contacts[gz.msgs.Contacts',
         '/model/boat/joint/left_prop_joint/cmd_thrust@std_msgs/msg/Float64]gz.msgs.Double',
         '/model/boat/joint/right_prop_joint/cmd_thrust@std_msgs/msg/Float64]gz.msgs.Double',
         '/vrx/debug/wind/speed@std_msgs/msg/Float32[gz.msgs.Float',
@@ -161,7 +178,12 @@ def make_bridge(config):
     if config['world.camera']:
         topics.append('/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo')
     raw = '/raw' if config['world.sensor_effects'] else ''
-    remap = [('/model/boat/odometry', raw + '/odom'), ('/model/boat/pose', '/tf')]
+    # Teknenin nelere degdigini gercekte hicbir sensor soylemez: her zaman /raw altinda
+    remap = [('/model/boat/odometry', raw + '/odom'), ('/model/boat/pose', '/tf'),
+             ('/model/boat/contacts', '/raw/contacts')]
+    if course is not None and 'otter' in course.data:
+        topics.append('/model/otter/odometry@nav_msgs/msg/Odometry[gz.msgs.Odometry')
+        remap.append(('/model/otter/odometry', '/raw/otter/odom'))
     for key, topic, ros_type, gz_type in SENSORS:
         if config[key]:
             topics.append(f'{topic}@{ros_type}[{gz_type}')
@@ -172,6 +194,7 @@ def make_bridge(config):
 
 
 def start(context, *args, **kwargs):
+    from sim_control.launcher import running_settings
     from sim_control.world import RobotBuilder, WorldBuilder
     share = get_package_share_directory('sim_files')
     try:
@@ -186,18 +209,25 @@ def start(context, *args, **kwargs):
     sim_time = {'use_sim_time': True}
 
     actions = [LogInfo(msg='UYARI: ' + w) for w in world.warnings]
+    points = world.points()
+    remove([POINTS])                          # onceki parkurunkiler kalmasin
+    if points:
+        save_points(points)
+        actions.append(LogInfo(msg=f'Parkurun GPS noktalari: {POINTS}'))
     actions += [AppendEnvironmentVariable('GZ_SIM_RESOURCE_PATH', p)
                 for p in (world.folder, os.path.join(world.folder, 'models'))]
     # Tekne dunya dosyasinin icindedir: sonradan eklenseydi Gazebo'da sifirlama (reset) onu silerdi
     boat_file = write_beside(base, 'tekne.urdf', robot.text())
     world.place('boat', boat_file, at, config['water.level'] + robot.boat.height)
     world_file = write_beside(base, os.path.basename(base), world.text())
+    settings_file = running_settings(os.getpid())              # kayit, hangi kosullarda alindigini buradan ogrenir
+    config.save(settings_file)
     actions += launch_gazebo(context, world_file, gui)
     actions += [
-        RegisterEventHandler(OnShutdown(on_shutdown=lambda *_: remove([world_file, boat_file]))),
+        RegisterEventHandler(OnShutdown(on_shutdown=lambda *_: remove([world_file, boat_file, settings_file]))),
         Node(package='robot_state_publisher', executable='robot_state_publisher', output='screen',
              parameters=[{'robot_description': robot.text(), **sim_time}]),
-        make_bridge(config),
+        make_bridge(config, world.course),
         Node(package='water_physics', executable='disturbance_node.py', name='disturbance', output='screen',
              parameters=[sim_time]),
     ]
@@ -230,11 +260,13 @@ def generate_launch_description():
         option('panel', 'kontrol panelini de ac', 'false'),
         option('world', 'temel world dosyasi', os.path.join(pkg_share, 'worlds', 'itu_golet.sdf')),
         option('controller', 'ship_controller node\'unu baslat', 'false'),
+        option('record', 'butun topicleri ~/.ros/ituas/kayitlar altina kaydet', 'false'),
         option('nvidia', 'auto/true/false: hibrit laptopta Gazebo NVIDIA kartinda calissin mi', 'auto'),
         # Bos birakilan asagidaki argumanlar config'teki degeri degistirmez
         option('gui', 'false: Gazebo penceresi acilmaz'),
         option('environment', 'golet ya da acik_su'),
-        option('course', 'true: TEKNOFEST parkuru'),
+        option('course', 'misir, norvec ya da teknofest; false: parkursuz'),
+        option('task', 'parkurun gorevi. norvec: 1, 2, 3.1, 3.2, 4.1, 4.2; misir: 9.2, 9.3, 9.4, 9.5'),
         option('boat', 'ship ya da boat_2025'),
         option('wind_speed', 'ortalama ruzgar, m/s'),
         option('wind_dir', 'ruzgarin dogru estigi yon, derece (x ekseninden)'),
@@ -259,9 +291,12 @@ def generate_launch_description():
     panel = Node(package='sim_control', executable='panel', output='screen',
                  condition=IfCondition(LaunchConfiguration('panel')))
 
+    recorder = Node(package='sim_control', executable='record', output='screen',
+                    condition=IfCondition(LaunchConfiguration('record')))
+
     ship_controller = Node(
         package='sim_files', executable='ship_controller', output='screen',
         parameters=[os.path.join(pkg_share, 'config', 'ship.yaml'), {'use_sim_time': True}],
         condition=IfCondition(LaunchConfiguration('controller')))
 
-    return LaunchDescription(args + env + [OpaqueFunction(function=start), panel, ship_controller])
+    return LaunchDescription(args + env + [OpaqueFunction(function=start), panel, recorder, ship_controller])

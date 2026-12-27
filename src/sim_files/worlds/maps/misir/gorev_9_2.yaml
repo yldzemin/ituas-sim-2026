@@ -1,0 +1,14 @@
+# ICMTC, gorev 9.2: iki kapidan gecip bogaza gir. Gecen sonraki gorevlere hak kazanir.
+# Kaynak: 2026 kural kitabi (10. ICMTC, Autonomous Surface Vehicle Challenge). Yaris yeri: Kahire, Ayn as Sirah golu.
+# Kitaptaki olculer araliktir, ortalari alindi: kapi 1.5-3 m, kapilar arasi 6-15 m. Tekne ilk kapinin 1 m onunde baslar.
+# x: cizimin sagi, y: yukarisi; birim m, acilar derece.
+origin: [30.00972, 31.25222]
+place:
+  golet: [-4, -4, 0]
+  acik_su: [0, 0, 0]
+start: [0, 0, 90]
+buoys:
+  kirmizi: [[-1.125, 1.7], [-1.125, 11.7]]
+  yesil: [[1.125, 1.7], [1.125, 11.7]]
+judge:                        # hakem. sides: kapinin solundaki ve sagindaki renk
+  sides: [kirmizi, yesil]

@@ -2,7 +2,7 @@
 """TEKNOFEST parkur DAE'sindeki samandiralarin yerini ve rengini, iskeleyi ve samandira seklini cikarir.
 
 Boylece samandiralar tek parca sabit mesh yerine tek tek yuzen cisimler olarak kurulabilir.
-Kullanim: python3 parkur_cikar.py ../worlds/maps/parkur-teknofest.dae --out ../worlds/maps/parkur-teknofest.yaml
+Kullanim (worlds/maps/teknofest icinde): python3 ../../../tools/parkur_cikar.py parkur-teknofest.dae --out parkur-teknofest.yaml
 """
 import argparse
 import os

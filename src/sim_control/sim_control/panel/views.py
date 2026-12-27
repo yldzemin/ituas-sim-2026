@@ -6,14 +6,14 @@ VIEWS'de olmayan turlerin de alanlari ve grafikleri gorunur.
 import math
 from collections import deque
 
-import cv2
 import numpy as np
-from PyQt5.QtCore import QPointF, QRectF, Qt
+from PyQt5.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import QPlainTextEdit, QWidget
 
+from .. import images
 from ..geometry import EARTH, euler
-from .live import FAINT, TEXT, draw_boat
+from .live import BOAT, FAINT, TEXT, draw_boat
 
 SURFACE, GRID = QColor('#11161b'), QColor('#26313a')
 # Bu sira koyu zeminde ve renk korlugunde komsu cizgileri ayirt ettirir; degistirirken yeniden sinayin
@@ -23,6 +23,7 @@ DEPTH = ('#cce3fd', '#9dc8f7', '#6aabf1', '#338ced', '#2370cd', '#1757ac')
 RAMP = np.array([[np.interp(i, np.linspace(0, 255, len(DEPTH)), [QColor(c).getRgb()[k] for c in DEPTH])
                   for k in range(3)] for i in range(256)]).astype(np.uint8)
 ROUND = (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000)            # m, olcek secenekleri
+MOMENTS = (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600)      # s, eksen araliklari
 
 
 def nice(span, count):
@@ -40,6 +41,25 @@ def label(value, step):
     if abs(value) >= 1e6 or step < 1e-4:
         return f'{value:.3g}'
     return f'{value + 0.0:.{max(0, -math.floor(math.log10(step) + 1e-9))}f}'
+
+
+def lap(seconds, digits=0):
+    """Gecen sure: 2:05, 1:02:05 ya da digits=1 ile 2:05.3"""
+    whole, part = divmod(int(max(0.0, seconds) * 10 ** digits + 1e-6), 10 ** digits)
+    minutes, text = whole // 60, f'{whole % 60:02d}' + (f'.{part:0{digits}d}' if digits else '')
+    return f'{minutes // 60}:{minutes % 60:02d}:{text}' if minutes >= 60 else f'{minutes}:{text}'
+
+
+def thin(values, room):
+    """Cizilecek noktalarin siralari. Cok nokta varsa her dilimin en kucugu ve en buyugu: tepeler kaybolmaz"""
+    size = len(values) // room + 1
+    if size <= 2:
+        return np.arange(len(values))
+    whole = len(values) // size * size
+    rows, first = values[:whole].reshape(-1, size), np.arange(0, whole, size)
+    low = np.where(np.isnan(rows), np.inf, rows).argmin(axis=1)
+    high = np.where(np.isnan(rows), -np.inf, rows).argmax(axis=1)
+    return np.unique(np.concatenate((first + low, first + high, np.arange(whole, len(values)))))
 
 
 def polygon(x, y):
@@ -105,6 +125,9 @@ class View(Canvas):
         """Gelen her mesaj icin cagrilir; cizim ayri yapilir"""
         raise NotImplementedError
 
+    def reset(self):
+        """Kayitta baska bir ana atlandi: biriken varsa silinir"""
+
     def caption(self, g, text):
         g.setPen(TEXT)
         g.drawText(QRectF(10, self.height() - self.FOOT, self.width() - 20, self.FOOT), Qt.AlignVCenter, text)
@@ -112,10 +135,6 @@ class View(Canvas):
 
 class Picture:
     """Goruntu mesajini QImage'a cevirir; derinlik goruntusunun uzakliklarini da saklar"""
-    COLORS = {'rgb8': (3, None), 'bgr8': (3, cv2.COLOR_BGR2RGB), '8UC3': (3, cv2.COLOR_BGR2RGB),
-              'rgba8': (4, cv2.COLOR_RGBA2RGB), 'bgra8': (4, cv2.COLOR_BGRA2RGB),
-              'mono8': (1, cv2.COLOR_GRAY2RGB), '8UC1': (1, cv2.COLOR_GRAY2RGB)}
-    DEPTHS = {'32FC1': (np.float32, 1.0), '16UC1': (np.uint16, 0.001)}       # tur, metreye carpani
 
     def __init__(self):
         self.image, self.text = QImage(), ''  # image bossa text nedenini yazar
@@ -123,12 +142,8 @@ class Picture:
 
     def read(self, message):
         self.depth = None
-        if not hasattr(message, 'encoding'):                   # CompressedImage
-            pixels = cv2.imdecode(np.frombuffer(message.data, np.uint8), cv2.IMREAD_COLOR)
-            pixels, kind = None if pixels is None else cv2.cvtColor(pixels, cv2.COLOR_BGR2RGB), message.format
-        else:
-            kind = message.encoding
-            pixels = self._color(message) if kind in self.COLORS else self._depth(message) if kind in self.DEPTHS else None
+        kind = getattr(message, 'encoding', None) or getattr(message, 'format', '')            # format: CompressedImage
+        pixels = self._depth(message) if getattr(message, 'encoding', '') in images.DEPTHS else images.rgb(message)
         if pixels is None:
             self.image, self.text = QImage(), f'"{kind}" kodlaması gösterilemiyor'
             return
@@ -137,27 +152,12 @@ class Picture:
         self.image = QImage(pixels.data, w, h, 3 * w, QImage.Format_RGB888).copy()
         self.text = f'{w} × {h}, {kind}'
 
-    @staticmethod
-    def _rows(message, kind, channels):
-        """Satir sonundaki doldurma baytlari atilmis (yukseklik, genislik, kanal) dizi"""
-        order = np.dtype(kind).newbyteorder('>' if message.is_bigendian else '<')
-        rows = np.frombuffer(message.data, np.uint8).reshape(message.height, message.step)
-        rows = np.ascontiguousarray(rows[:, :message.width * channels * order.itemsize])
-        return rows.view(order).reshape(message.height, message.width, channels)
-
-    def _color(self, message):
-        channels, convert = self.COLORS[message.encoding]
-        pixels = self._rows(message, np.uint8, channels)
-        return pixels if convert is None else cv2.cvtColor(pixels, convert)
-
     def _depth(self, message):
-        kind, scale = self.DEPTHS[message.encoding]
-        depth = self._rows(message, kind, 1)[:, :, 0].astype(np.float32) * scale
-        good = np.isfinite(depth) & (depth > 0.0)
-        some = depth[::4, ::4][good[::4, ::4]]                 # olcegi tek tuk uzak piksel belirlemesin
+        self.depth = images.depth(message)
+        good = np.isfinite(self.depth)
+        some = self.depth[::4, ::4][good[::4, ::4]]            # olcegi tek tuk uzak piksel belirlemesin
         self.far = next((r for r in ROUND if r >= np.percentile(some, 95)), ROUND[-1]) if some.size else 1
-        self.depth = np.where(good, depth, np.nan)
-        pixels = RAMP[np.clip(255 * np.where(good, depth, 0.0) / self.far, 0, 255).astype(np.uint8)]
+        pixels = RAMP[np.clip(255 * np.where(good, self.depth, 0.0) / self.far, 0, 255).astype(np.uint8)]
         pixels[~good] = SURFACE.getRgb()[:3]
         return pixels
 
@@ -269,6 +269,9 @@ class TrackView(View):
 
     def __init__(self):
         super().__init__()
+        self.reset()
+
+    def reset(self):
         self.points = deque(maxlen=6000)
         self.origin, self.start, self.yaw, self.stamp, self.here = None, None, None, None, (math.nan, math.nan)
 
@@ -356,6 +359,9 @@ class TextView(QPlainTextEdit):
             self.shown = message.data
             self.setPlainText(message.data)
 
+    def reset(self):
+        pass
+
 
 class Chart(Canvas):
     """Ayni gruptaki alanlarin son 20 saniyesi. Fare ustundeyken basliktaki degerler o anindir"""
@@ -363,7 +369,8 @@ class Chart(Canvas):
 
     def __init__(self, title, unit=''):
         super().__init__()
-        self.title, self.unit, self.now, self.lines = f'{title} ({unit})' if unit else title, unit, 0.0, []
+        self.title, self.unit, self.lines = f'{title} ({unit})' if unit else title, unit, []
+        self.now, self.span = 0.0, self.SPAN                   # sag kenarin ani; cizilen sure, s
         self.setMinimumHeight(118)
 
     def show_lines(self, now, lines):
@@ -371,51 +378,72 @@ class Chart(Canvas):
         self.now, self.lines = now, lines
         self.update()
 
-    def paint(self, g):
-        cursor = None
+    def moment(self, x):
+        """Ekrandaki x'in ani; cizimin disindaysa None"""
         right, width = self.width() - self.RIGHT, self.width() - self.LEFT - self.RIGHT
-        if self.mouse is not None and self.LEFT <= self.mouse.x() <= right:
-            stamps = np.concatenate([t for _, _, t, _ in self.lines] or [np.zeros(0)])
-            if stamps.size:
-                aim = self.now - (right - self.mouse.x()) * self.SPAN / width
-                cursor = stamps[np.argmin(np.abs(stamps - aim))]
+        return self.now - (right - x) * self.span / width if self.LEFT <= x <= right else None
+
+    def _cursor(self):
+        """Basliga degerleri yazilacak an: farenin en yakinindaki olcum. None: en son gelenler"""
+        aim = self.moment(self.mouse.x()) if self.mouse is not None else None
+        stamps = np.concatenate([t for _, _, t, _ in self.lines] or [np.zeros(0)])
+        return None if aim is None or not stamps.size else stamps[np.argmin(np.abs(stamps - aim))]
+
+    def _breaks(self, t, y):
+        """Cizginin koptugu yerler: veri kesilmis ya da aci 180'den -180'e gecmis"""
+        gap = np.diff(t)
+        if not gap.size:
+            return np.zeros(0, int)
+        turned = (self.unit == '°') & (np.abs(np.diff(y)) > 180)
+        return np.flatnonzero((gap > max(0.5, 4 * np.median(gap))) | turned) + 1
+
+    def _visible(self, width):
+        """Cizilecek cizgiler, kopan yerlerine nan konmus: (SERIES sirasi, anlar, degerler)"""
+        out = []
+        for _, k, t, y in self.lines:
+            y = np.where(np.isfinite(y), y, math.nan)
+            holes = self._breaks(t, y)
+            out.append((k, np.insert(t, holes, math.nan), np.insert(y, holes, math.nan)))
+        return out
+
+    def paint(self, g):
+        right, width = self.width() - self.RIGHT, self.width() - self.LEFT - self.RIGHT
+        lines, cursor = self._visible(width), self._cursor()
         picked = [(name, SERIES[k], *self._at(t, y, cursor)) for name, k, t, y in self.lines]
         plot = QRectF(self.LEFT, self._header(g, picked), width, 0)
         plot.setBottom(self.height() - self.FOOT)
-        values = np.concatenate([y[np.isfinite(y)] for _, _, _, y in self.lines] or [np.zeros(0)])
+        values = np.concatenate([y[np.isfinite(y)] for _, _, y in lines] or [np.zeros(0)])
         low, high = (float(values.min()), float(values.max())) if values.size else (0.0, 1.0)
         span = max(high - low, 0.01 * abs(high))
         step = nice(span if span > 1e-12 else 1.0, max(2, plot.height() / 34))
         low, high = step * math.floor(low / step), step * math.ceil(high / step)
         if high - low < step:
             low, high = low - step, high + step
-        sx, sy = width / self.SPAN, plot.height() / (high - low)
+        sx, sy = width / self.span, plot.height() / (high - low)
         for value in marks(low, high, step):
             y = plot.bottom() - sy * (value - low)
             g.setPen(QPen(GRID, 1))
             g.drawLine(QPointF(plot.left(), y), QPointF(right, y))
             g.setPen(FAINT)
             g.drawText(QRectF(0, y - 8, self.LEFT - 7, 16), Qt.AlignRight | Qt.AlignVCenter, label(value, step))
-        for ago in range(0, int(self.SPAN) + 1, 5):
-            box = QRectF(right - sx * ago - 40, plot.bottom() + 5, 80 if ago else 40 + self.RIGHT, 16)
-            g.drawText(box, Qt.AlignCenter if ago else Qt.AlignRight, f'-{ago} s' if ago else 'şimdi')
+        self._time_axis(g, plot, sx)
         g.setClipRect(plot.adjusted(0, -2, 1, 2))
-        for name, k, t, y in self.lines:
-            y = np.where(np.isfinite(y), y, math.nan)
-            gap = np.diff(t)
-            if gap.size:                      # veri kesildiyse ya da aci 180'den -180'e gectiyse arayi doldurmaz
-                turned = (self.unit == '°') & (np.abs(np.diff(y)) > 180)
-                holes = np.flatnonzero((gap > max(0.5, 4 * np.median(gap))) | turned) + 1
-                t, y = np.insert(t, holes, math.nan), np.insert(y, holes, math.nan)
+        for k, t, y in lines:
             draw_line(g, SERIES[k], right - sx * (self.now - t), plot.bottom() - sy * (y - low))
         g.setClipping(False)
-        if cursor is not None:
+        if cursor is not None and self.now - self.span <= cursor <= self.now:
             x = right - sx * (self.now - cursor)
             g.setPen(QPen(FAINT, 1))
             g.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
             for _, color, stamp, value in picked:
                 if math.isfinite(value):
                     draw_dot(g, color, right - sx * (self.now - stamp), plot.bottom() - sy * (value - low), 4)
+
+    def _time_axis(self, g, plot, sx):
+        """sx: bir saniyenin pikseli"""
+        for ago in range(0, int(self.span) + 1, 5):
+            box = QRectF(plot.right() - sx * ago - 40, plot.bottom() + 5, 80 if ago else 40 + self.RIGHT, 16)
+            g.drawText(box, Qt.AlignCenter if ago else Qt.AlignRight, f'-{ago} s' if ago else 'şimdi')
 
     @staticmethod
     def _at(t, y, cursor):
@@ -449,6 +477,127 @@ class Chart(Canvas):
             g.drawText(QPointF(x + 29 + measure.horizontalAdvance(name), y), number)
             x += wide
         return y + 12
+
+
+class LogChart(Chart):
+    """Kaydin bastan sona grafigi. Ayni kaydin grafiklerinin penceresi, konumu ve imleci ortaktir"""
+    windowed = pyqtSignal(float, float)       # istenen pencerenin basi ve sonu, s
+    sought, hovered = pyqtSignal(float), pyqtSignal(object)    # tiklanan an; farenin altindaki an ya da None
+
+    def __init__(self, title, unit=''):
+        super().__init__(title, unit)
+        self.position, self.hover, self.holes = 0.0, None, []
+        self.grip, self.dragged = None, False                  # basilan yer; basildigindan beri suruklendi mi
+
+    def set_lines(self, lines):
+        """lines: (ad, SERIES sirasi, anlar, degerler), kaydin tamami"""
+        self.lines = [(name, k, t, np.where(np.isfinite(y), y, math.nan)) for name, k, t, y in lines]
+        self.holes = [self._breaks(t, y) for _, _, t, y in self.lines]
+        self.update()
+
+    def show_window(self, start, end, position, hover):
+        self.now, self.span, self.position, self.hover = end, end - start, position, hover
+        self.update()
+
+    def _cursor(self):
+        return self.position if self.hover is None else self.hover
+
+    def _visible(self, width):
+        out = []
+        for (_, k, t, y), holes in zip(self.lines, self.holes):
+            a, b = np.searchsorted(t, (self.now - self.span, self.now))
+            a, b = max(0, a - 1), min(len(t), b + 1)           # cizgi kenara kadar surer
+            kept = a + thin(y[a:b], max(100, 2 * int(width)))
+            cuts = np.unique(np.searchsorted(kept, holes[(holes > a) & (holes < b)]))
+            out.append((k, np.insert(t[kept], cuts, math.nan), np.insert(y[kept], cuts, math.nan)))
+        return out
+
+    def _time_axis(self, g, plot, sx):
+        step = next((s for s in MOMENTS if s * sx > 70), MOMENTS[-1])
+        digits = max(0, -math.floor(math.log10(step) + 1e-9))
+        for value in marks(self.now - self.span, self.now, step):
+            x = plot.right() - sx * (self.now - value)
+            if self.hover is None or abs(value - self.hover) * sx > 60:       # imlecin aniyla ust uste binmesin
+                g.drawText(QRectF(x - 40, plot.bottom() + 5, 80, 16), Qt.AlignCenter, lap(value, digits))
+        for value, color in ((self.position, BOAT), (self.hover, TEXT)):
+            if value is None or not self.now - self.span <= value <= self.now:
+                continue
+            x = plot.right() - sx * (self.now - value)
+            g.setPen(QPen(color, 1.5))
+            if value is self.hover:
+                box = QRectF(min(x - 40, self.width() - 80), plot.bottom() + 5, 80, 16)
+                g.drawText(box, Qt.AlignCenter, lap(value, max(1, digits)))
+            else:
+                g.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
+
+    # ------------------------------------------------------------ fare
+    def mousePressEvent(self, event):
+        self.grip, self.dragged = event.localPos().x(), False
+
+    def mouseMoveEvent(self, event):
+        super().mouseMoveEvent(event)
+        x = event.localPos().x()
+        if event.buttons() & Qt.LeftButton and self.grip is not None:
+            if self.dragged or abs(x - self.grip) > 4:
+                self.dragged = True
+                shift = (self.grip - x) * self.span / (self.width() - self.LEFT - self.RIGHT)
+                self.grip = x
+                self.windowed.emit(self.now - self.span + shift, self.now + shift)
+        self.hovered.emit(self.moment(x))
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self.hovered.emit(None)
+
+    def mouseReleaseEvent(self, event):
+        moment = self.moment(event.localPos().x())
+        if self.grip is not None and not self.dragged and moment is not None:
+            self.sought.emit(moment)
+        self.grip = None
+
+    def mouseDoubleClickEvent(self, event):
+        self.grip = None
+        self.windowed.emit(-math.inf, math.inf)
+
+    def wheelEvent(self, event):
+        aim, factor = self.moment(event.posF().x()), 0.8 ** (event.angleDelta().y() / 120)
+        if aim is not None:
+            start, end = self.now - self.span, self.now
+            self.windowed.emit(aim - (aim - start) * factor, aim + (end - aim) * factor)
+        event.accept()
+
+
+class Charts(dict):
+    """Tiklenen alanlarin grafikleri: (ust yol, birim) -> (Chart, {yol: renk sirasi}).
+    Ayni gruptaki ve ayni birimdeki alanlar tek grafikte toplanir"""
+
+    def __init__(self, column, make=Chart):
+        super().__init__()
+        self.column, self.make = column, make                  # dizildikleri QVBoxLayout; (baslik, birim) -> Chart
+
+    def arrange(self, units, title=''):
+        """Grafikleri units'e ({yol: birim}) uydurur. Renk kalmadigi icin cizilemeyen yollari verir"""
+        wanted, refused = {}, []
+        for path, unit in units.items():
+            wanted.setdefault((path[:-1], unit), []).append(path)
+        for key in [k for k in self if k not in wanted]:
+            chart, _ = self.pop(key)
+            chart.setParent(None)
+            chart.deleteLater()
+        for key, paths in wanted.items():
+            if key not in self:
+                self[key] = self.make(' · '.join(key[0] or (title,)), key[1]), {}
+                self.column.addWidget(self[key][0], 1)
+            colors = self[key][1]
+            for path in [p for p in colors if p not in paths]:
+                del colors[path]
+            for path in paths:                # renk alana aittir: digerlerinin tiki degisince degismez
+                free = [k for k in range(len(SERIES)) if k not in colors.values()]
+                if path not in colors and free:
+                    colors[path] = free[0]
+                elif path not in colors:
+                    refused.append(path)
+        return refused
 
 
 VIEWS = {

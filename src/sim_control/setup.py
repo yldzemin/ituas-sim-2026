@@ -24,6 +24,7 @@ setup(
     entry_points={
         'console_scripts': [
             'panel = sim_control.panel.app:main',
+            'record = sim_control.recorder:main',
             'sensor_node = sim_control.sensors.node:main',
             'gui_camera = sim_control.gui_camera:main',
         ],

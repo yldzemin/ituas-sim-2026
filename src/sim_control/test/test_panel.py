@@ -43,14 +43,28 @@ def test_ticks_and_numbers_reach_the_config(panel):
     assert not panel.boxes['force.lift'].isChecked() and not panel.boxes['camera.drops.enabled'].isChecked()
 
 
+def test_courses_have_three_headings_and_one_tick(panel):
+    page = next(p for p in panel.pages if p.section.title == 'Parkurlar')
+    assert [box.title() for box in page.boxes] == ['Mısır', 'Norveç', 'TEKNOFEST']
+    panel.apply(SimulationConfig({'world.course': True}))
+    for box in page.boxes:
+        box.setChecked(True)
+        assert [b for b in page.boxes if b.isChecked()] == [box]
+        assert [b for b in page.boxes if panel.config[b.group.switch]] == [box]
+        assert all(e.isEnabled() == (b is box) for b in page.boxes for e in b.editors.values())
+    box.setChecked(False)
+    assert not any(b.isChecked() for b in page.boxes)
+    panel.apply(SimulationConfig())
+
+
 def test_sim_menu_folds_and_pages_open(panel):
     menu, sim = panel.menu, panel.menu.topLevelItem(0)
     assert [menu.topLevelItem(i).text(0) for i in range(menu.topLevelItemCount())] == [
-        '▾  Sim', 'Scripts', 'Topicler', '3B görünüm']
+        '▾  Sim', 'Scripts', 'Topicler', '3B görünüm', 'Hakem', 'Kayıtlar']
     assert sim.childCount() == len(CATALOG.sections)
     menu.itemClicked.emit(sim, 0)
     assert not sim.isExpanded() and sim.text(0) == '▸  Sim' and panel.stack.currentWidget() in panel.pages
-    for page in (panel.scripts, panel.topics, panel.scene):
+    for page in (panel.scripts, panel.topics, panel.scene, panel.judge, panel.recordings):
         menu.go(page)
         assert panel.stack.currentWidget() is page and panel.side.isHidden()
     panel.search.setText('sağanak')           # ayar aramasi ayarlara goturur, menuyu acar
@@ -58,7 +72,7 @@ def test_sim_menu_folds_and_pages_open(panel):
     panel.search.clear()
 
 
-@pytest.mark.parametrize('text', ('', '{', '[]', '{"topics": {"panes": 5}, "scene": {"eye": ["x"]}, "scripts": "x"}'))
+@pytest.mark.parametrize('text', ('', '{', '[]', '{"topics": {"panes": 5}, "scene": {"eye": ["x"]}, "scripts": "x", "recordings": 3}'))
 def test_damaged_layout_file_does_not_stop_the_panel(qt, no_errors, text):
     os.makedirs(memory.FOLDER, exist_ok=True)
     with open(memory.PATH, 'w') as f:
@@ -67,7 +81,7 @@ def test_damaged_layout_file_does_not_stop_the_panel(qt, no_errors, text):
     assert panel.topics.panes and panel.scene.on
     panel.close()
     with open(memory.PATH) as f:
-        assert set(json.load(f)) == {'scripts', 'topics', 'scene'}
+        assert set(json.load(f)) == {'scripts', 'topics', 'scene', 'recordings'}
 
 
 @pytest.fixture
@@ -101,23 +115,24 @@ app.main()'''
 
 def test_ctrl_c_closes_cleanly(env):
     # 3B gorunum acik, bir komut calisirken: ROS'u dinleyen is parcacigi, ekran karti ve komut da kapanmali
+    sleep = f'sleep 61.{os.getpid()}'         # ayni anda calisan baska bir test bununkini gormesin
     code = '''
 from sim_control.panel import app
 show = app.Panel.show
 def start(p):
     show(p)
     p.menu.go(p.scene)
-    p.scripts.line.setText('sleep 61.5')
+    p.scripts.line.setText('SLEEP')
     p.scripts._run_line()
 app.Panel.show = start
 print("hazir", flush=True)
-app.main()'''
+app.main()'''.replace('SLEEP', sleep)
     p = subprocess.Popen([sys.executable, '-B', '-c', code], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True)
     assert p.stdout.readline().strip() == 'hazir'
     time.sleep(3.0)
-    assert subprocess.run(['pgrep', '-f', 'sleep 61.5'], capture_output=True).stdout
+    assert subprocess.run(['pgrep', '-f', sleep], capture_output=True).stdout
     p.send_signal(signal.SIGINT)
     out, _ = p.communicate(timeout=20)
     assert p.returncode == 0 and 'Error' not in out, out
-    assert not subprocess.run(['pgrep', '-xf', 'sleep 61.5'], capture_output=True).stdout
+    assert not subprocess.run(['pgrep', '-xf', sleep], capture_output=True).stdout

@@ -62,6 +62,7 @@ class Section:
     groups: tuple
     target: str                   # 'world': yeniden baslatinca gecerli; 'physics', 'sensors': aninda
     hint: str = ''
+    single: bool = False          # ayni anda yalnizca bir grubun tiki acik olabilir
 
 
 class Catalog:
@@ -69,8 +70,10 @@ class Catalog:
 
     def __init__(self, sections):
         self.sections = tuple(sections)
-        self._parameters, self._target = {}, {}
+        self._parameters, self._target, self._rivals = {}, {}, {}
         for section in self.sections:
+            ticks = [g.switch for g in section.groups] if section.single else ()
+            self._rivals.update({key: [k for k in ticks if k != key] for key in ticks})
             for group in section.groups:
                 for p in group.all():
                     if p.key in self._parameters:
@@ -93,6 +96,10 @@ class Catalog:
     def target(self, key):
         self[key]
         return self._target[key]
+
+    def rivals(self, key):
+        """key tiklenince tiki kalkacak ayarlar"""
+        return self._rivals.get(key, ())
 
     def keys(self, target=None):
         return [k for k, t in self._target.items() if target in (None, t)]

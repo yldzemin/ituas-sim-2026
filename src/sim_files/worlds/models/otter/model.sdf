@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <!-- Njord'un engel teknesi Otter: 2 x 1.08 x 1 m (2025 el kitabi). Su ustunde kalan boy ve renkler tahmin;
+       el kitabi seklin ve rengin degisebilecegini soyler. z = 0 su cizgisi, +x pruva -->
+  <model name="otter">
+    <link name="link">
+      <inertial><mass>55</mass><inertia><ixx>7</ixx><iyy>20</iyy><izz>23</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <collision name="iskele_govde"><pose>0 0.415 -0.08 0 0 0</pose><geometry><box><size>2 0.25 0.44</size></box></geometry></collision>
+      <collision name="sancak_govde"><pose>0 -0.415 -0.08 0 0 0</pose><geometry><box><size>2 0.25 0.44</size></box></geometry></collision>
+      <collision name="kopru"><pose>-0.05 0 0.24 0 0 0</pose><geometry><box><size>1.1 0.9 0.2</size></box></geometry></collision>
+      <collision name="direk"><pose>-0.2 0 0.52 0 0 0</pose><geometry><box><size>0.12 0.12 0.36</size></box></geometry></collision>
+      <visual name="iskele_govde"><pose>-0.1 0.415 -0.08 0 0 0</pose><geometry><box><size>1.8 0.25 0.44</size></box></geometry>
+        <material><ambient>0.85 0.85 0.82 1</ambient><diffuse>0.85 0.85 0.82 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="sancak_govde"><pose>-0.1 -0.415 -0.08 0 0 0</pose><geometry><box><size>1.8 0.25 0.44</size></box></geometry>
+        <material><ambient>0.85 0.85 0.82 1</ambient><diffuse>0.85 0.85 0.82 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="iskele_burun"><pose>0.8 0.415 -0.08 0 0 0</pose><geometry><ellipsoid><radii>0.2 0.125 0.22</radii></ellipsoid></geometry>
+        <material><ambient>0.85 0.85 0.82 1</ambient><diffuse>0.85 0.85 0.82 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="sancak_burun"><pose>0.8 -0.415 -0.08 0 0 0</pose><geometry><ellipsoid><radii>0.2 0.125 0.22</radii></ellipsoid></geometry>
+        <material><ambient>0.85 0.85 0.82 1</ambient><diffuse>0.85 0.85 0.82 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="kopru"><pose>-0.05 0 0.2 0 0 0</pose><geometry><box><size>1.1 0.9 0.06</size></box></geometry>
+        <material><ambient>0.1 0.1 0.11 1</ambient><diffuse>0.1 0.1 0.11 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      <visual name="kutu"><pose>-0.2 0 0.31 0 0 0</pose><geometry><box><size>0.55 0.42 0.16</size></box></geometry>
+        <material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+      <visual name="direk"><pose>-0.2 0 0.54 0 0 0</pose><geometry><cylinder><radius>0.025</radius><length>0.3</length></cylinder></geometry>
+        <material><ambient>0.1 0.1 0.11 1</ambient><diffuse>0.1 0.1 0.11 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      <visual name="fener"><pose>-0.2 0 0.67 0 0 0</pose><geometry><cylinder><radius>0.05</radius><length>0.06</length></cylinder></geometry>
+        <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.9 0.9 0.9 1</diffuse><specular>0.2 0.2 0.2 1</specular></material></visual>
+    </link>
+  </model>
+</sdf>

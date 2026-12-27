@@ -1,12 +1,42 @@
-"""Ayar kutulari: tek satirlik deger duzenleyiciler ve bunlari toplayan tiklenebilir gruplar"""
+"""Sayfalarin ortak parcalari: ayar kutulari, kisalan yazi, cizgi dugme ve paneli dondurmayan uzun is"""
 import math
+import time
 from typing import NamedTuple
 
-from PyQt5.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
                              QLabel, QSizePolicy, QSlider, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                              QWidget)
+
+
+class Work(QObject):
+    """Uzun isi paneli dondurmadan, olay dongusunun arasinda parca parca yapar. steps: arada bir yield eden uretec"""
+    advanced, finished, failed = pyqtSignal(object), pyqtSignal(), pyqtSignal(str)
+    SLICE = 0.03                              # s
+
+    def __init__(self, parent, steps):
+        super().__init__(parent)
+        self.steps, self.timer = steps, QTimer(self, interval=0, timeout=self._go)
+        self.timer.start()
+
+    def _go(self):
+        end, news = time.perf_counter() + self.SLICE, None
+        try:
+            while time.perf_counter() < end:
+                news = next(self.steps)
+        except StopIteration:
+            self.stop()
+            self.finished.emit()
+        except Exception as e:                # bozuk bir kayit paneli kapatmasin
+            self.stop()
+            self.failed.emit(str(e))
+        else:
+            self.advanced.emit(news)
+
+    def stop(self):
+        self.timer.stop()
+        self.steps.close()
 
 
 class ElidedLabel(QLabel):
@@ -286,7 +316,7 @@ class GroupBox(QGroupBox):
 
     def __init__(self, group):
         super().__init__(group.title)
-        self.group, self.editors, self.resets, self.defaults = group, {}, {}, {}
+        self.group, self.editors, self.resets, self.defaults, self.silent = group, {}, {}, {}, False
         self.text = ' '.join([group.title, group.hint, group.switch] + [
             f'{p.label} {p.key} {p.hint} {" ".join(c[1] for c in p.choices)}' for p in group.parameters]).casefold()
         column = QVBoxLayout(self)
@@ -298,7 +328,7 @@ class GroupBox(QGroupBox):
             column.addWidget(hint)
         if group.switch:
             self.setCheckable(True)
-            self.toggled.connect(lambda on: self._changed(group.switch, on))
+            self.toggled.connect(lambda on: self.silent or self._changed(group.switch, on))
             self.defaults[group.switch] = group.enabled
         grid = QGridLayout()
         grid.setColumnStretch(1, 1)
@@ -338,12 +368,9 @@ class GroupBox(QGroupBox):
 
     def set(self, key, value):
         if key == self.group.switch:
-            self.blockSignals(True)
+            self.silent = True                # sinyal engellenirse Qt ici etkinlestirip soldurmaz
             self.setChecked(value)
-            self.blockSignals(False)
-            # Sinyal kapaliyken Qt ici etkinlestirmez
-            for editor in self.editors.values():
-                editor.setEnabled(value)
+            self.silent = False
         else:
             self.editors[key].set(value)
             self._mark(key, value)

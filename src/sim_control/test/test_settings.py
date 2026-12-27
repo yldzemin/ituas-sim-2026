@@ -63,6 +63,24 @@ def test_presets():
         SimulationConfig.load(name)
 
 
+def test_only_one_course_at_a_time():
+    c = SimulationConfig({'world.course': True, 'world.course_norway': True})
+    assert c['world.course_norway'] and not c['world.course']
+    c['world.course_egypt'] = 'evet'
+    assert c.changed() == {'world.course_egypt': True}
+    c['world.course'] = False
+    assert c['world.course_egypt']
+
+
+def test_preset_with_a_course_keeps_the_chosen_course():
+    mine = SimulationConfig({'world.course_norway': True, 'world.norway_task': '3.1'})
+    new = mine.with_preset('yaris_gunu')
+    assert (new['world.course_norway'], new['world.norway_task'], new['world.course']) == (True, '3.1', False)
+    assert new['wind.speed'] == 4.0
+    assert not mine.with_preset('sakin')['world.course_norway']      # parkursuz hazir ayar
+    assert SimulationConfig().with_preset('yaris_gunu')['world.course']
+
+
 def test_save_and_load(tmp_path):
     a = SimulationConfig({'wind.speed': 7.5, 'world.boat': 'boat_2025', 'camera.drops.count': 12, 'waves.enabled': False})
     path = str(tmp_path / 'x' / 'ayar.yaml')

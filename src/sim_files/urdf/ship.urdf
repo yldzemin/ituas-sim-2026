@@ -2279,6 +2279,11 @@
     </plugin>
   </gazebo>
 
+  <!-- Teknenin nelere degdigi -> /raw/contacts (hakem carpmalari buradan sayar) -->
+  <gazebo>
+    <plugin filename="libItuasTouch.so" name="ituas::Touch"/>
+  </gazebo>
+
   <!-- Pervane joint durumlari -> /joint_states (robot_state_publisher icin) -->
   <gazebo>
     <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">

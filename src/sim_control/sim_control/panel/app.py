@@ -2,7 +2,8 @@
 
 Ortami, suyu, akintiyi, ruzgari, surtunmeyi ve sensor kirliliklerini tikleyerek secer; simulasyonu baslatir.
 Simulasyon acikken fizik ve sensor ayarlari aninda, Ortam sekmesi yeniden baslatinca uygulanir.
-Sol menu: Sim (ayarlar), Scripts (kod calistirma), Topicler (canli ROS 2 verisi), 3B gorunum (RViz gibi).
+Sol menu: Sim (ayarlar), Scripts (kod calistirma), Topicler (canli ROS 2 verisi), 3B gorunum (RViz gibi),
+Hakem (parkurda puanlama), Kayitlar (sensor verisini kaydetme ve sonradan izleme).
 """
 import os
 import signal
@@ -21,10 +22,13 @@ from ..gazebo import TOPICS, GazeboLink
 from ..launcher import LAST_CONFIG, SimulationProcess
 from ..ros_topics import TopicMonitor
 from . import memory
+from .judge import JudgePage
 from .live import LiveView
+from .recordings import RecordingsPage
 from .scene import ScenePage
 from .scripts import ScriptsPage
 from .topics import TopicsPage
+from .views import lap
 from .widgets import GroupBox
 
 TICK = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tik.png')
@@ -72,8 +76,11 @@ QPushButton#start:hover { background: #ffc04a; }
 QPushButton#start:disabled { background: #57492a; color: #a89a7c; }
 QPushButton#stop { background: #8f3d2f; border: none; }
 QPushButton#stop:disabled { background: #3a2a27; }
+QPushButton#record:checked { background: #8f3d2f; border-color: #8f3d2f; }
+QTabWidget::pane { border: none; }
 #hint { color: #8593a1; font-size: 9pt; }
 #heading { color: #eef2f5; font-weight: 600; margin-top: 6px; }
+#score { color: #eef2f5; font-size: 15pt; font-weight: 600; }
 #notice { background: #3a3018; color: #f6d58a; border-radius: 4px; padding: 7px 10px; }
 #side { background: #1a2129; border-left: 1px solid #2c3641; }
 QScrollBar { background: #11161b; border: none; }
@@ -201,7 +208,8 @@ class Panel(QMainWindow):
         self.show_config()
 
         self.sender = QTimer(self, interval=80, singleShot=True, timeout=self._send)
-        QTimer(self, interval=100, timeout=lambda: self.live.refresh(self.link)).start()
+        # lambda olmaz: panel silinirken cop toplayici onu bosaltir, zamanlayici yine cagirir ve surec coker
+        QTimer(self, interval=100, timeout=self.refresh_live).start()
         QTimer(self, interval=400, timeout=self.refresh_state).start()
         self.refresh_state()
 
@@ -225,6 +233,10 @@ class Panel(QMainWindow):
         self.stop_button.setObjectName('stop')
         self.start_button.clicked.connect(self.start)
         self.stop_button.clicked.connect(self.simulation.stop)
+        self.record_button = QPushButton(checkable=True)
+        self.record_button.setObjectName('record')
+        self.record_button.setMinimumWidth(92)
+        self.record_button.setToolTip('Yayındaki bütün topicleri kaydeder; kayıtlar sol menüde Kayıtlar sayfasındadır')
         open_button, save_button, log_button = QPushButton('Aç…'), QPushButton('Kaydet…'), QPushButton('Günlük')
         open_button.clicked.connect(self._open)
         save_button.clicked.connect(self._save)
@@ -234,7 +246,7 @@ class Panel(QMainWindow):
         for w in (self.preset, open_button, save_button, self.search):
             top.addWidget(w)
         top.addStretch()
-        for w in (self.status, log_button, self.stop_button, self.start_button):
+        for w in (self.status, log_button, self.record_button, self.stop_button, self.start_button):
             top.addWidget(w)
 
         self.notice = QLabel(wordWrap=True)
@@ -256,6 +268,13 @@ class Panel(QMainWindow):
         self._add_page('Topicler', self.topics)
         self.scene = memory.restored(lambda saved: ScenePage(self.monitor, saved), state.get('scene'))
         self._add_page('3B görünüm', self.scene)
+        self.judge = JudgePage(self.monitor, self.link)
+        self._add_page('Hakem', self.judge)
+        self.recordings = memory.restored(RecordingsPage, state.get('recordings'))
+        self._add_page('Kayıtlar', self.recordings)
+        self.record_button.clicked.connect(self.recordings.toggle)
+        self.recordings.changed.connect(self._show_recording)
+        self._show_recording()
 
         self.side = QFrame()
         self.side.setObjectName('side')
@@ -307,6 +326,8 @@ class Panel(QMainWindow):
 
     def _changed(self, key, value):
         self.config[key] = value
+        for other in CATALOG.rivals(key):
+            self.boxes[other].set(other, self.config[other])
         if CATALOG.target(key) in TOPICS:
             self.pending[key] = self.config[key]
             self.sender.start()
@@ -352,11 +373,24 @@ class Panel(QMainWindow):
     def start(self):
         self.simulation.start(self.config)
         self.running_world = self.config.of('world')
+        if self.recordings.along.isChecked():
+            self.recordings.start(along_simulation=True)
         self.sent.clear()
         self.refresh_state()
 
+    def _show_recording(self):
+        recorder = self.recordings.recorder
+        self.record_button.setChecked(recorder.running)
+        self.record_button.setEnabled(not recorder.stopping)
+        self.record_button.setText(f'● {lap(recorder.took)}' if recorder.running else '● Kayıt')
+
+    def refresh_live(self):
+        self.live.refresh(self.link)
+
     def refresh_state(self):
         self.simulation.poll()
+        self.recordings.follow(self.simulation.running and not self.simulation.stopping)
+        self.judge.follow()
         if self.running_world is not None and not self.simulation.running:       # simulasyonumuz az once kapandi
             self.running_world = None
             self.link.forget()
@@ -395,7 +429,7 @@ class Panel(QMainWindow):
     def _update_notice(self):
         lines, world = [], self.running_world or self.config.of('world')
         if self.running_world is not None and self.running_world != self.config.of('world'):
-            lines.append('Ortam ayarları değişti: Durdur ve Başlat ile geçerli olur.')
+            lines.append('Ortam ya da parkur değişti: Durdur ve Başlat ile geçerli olur.')
         page = self.stack.currentWidget()
         section = page.section if page in self.pages else None
         if section and section.target == 'sensors':
@@ -431,6 +465,7 @@ class Panel(QMainWindow):
         simulation, scripts = self.simulation.running and not self.simulation.stopping, self.scripts.running()
         if simulation or scripts:
             lines = [f'Çalışan scriptler durdurulacak: {", ".join(scripts)}'] if scripts else []
+            lines += ['Süren kayıt tamamlanıp bitirilecek.'] if self.recordings.recorder.running else []
             lines += ['Simülasyon da kapatılsın mı?'] if simulation else []
             box = QMessageBox(QMessageBox.Question, 'Panel kapanıyor', '\n'.join(lines), parent=self)
             stop = box.addButton('Simülasyonu kapat' if simulation else 'Kapat', QMessageBox.AcceptRole)
@@ -448,13 +483,16 @@ class Panel(QMainWindow):
         event.accept()
 
     def _leave(self):
-        """Scriptleri durdurur, duzeni yazar, dinlemeyi birakir"""
+        """Scriptleri ve kaydi durdurur, duzeni yazar, dinlemeyi birakir"""
+        self.recordings.leave()
         self.scripts.stop_all()
         try:
-            memory.save({'scripts': self.scripts.saved(), 'topics': self.topics.saved(), 'scene': self.scene.saved()})
+            memory.save({'scripts': self.scripts.saved(), 'topics': self.topics.saved(), 'scene': self.scene.saved(),
+                         'recordings': self.recordings.saved()})
         except OSError as e:
             print(f'Panel düzeni kaydedilemedi: {e}', file=sys.stderr)
         self.scene.leave()
+        self.judge.leave()
         self.monitor.close()
 
     def interrupt(self):

@@ -3,7 +3,7 @@ import os
 
 import yaml
 
-from .catalog import CATALOG
+from .catalog import CATALOG, COURSES
 
 
 def preset_folder():
@@ -39,7 +39,8 @@ def presets():
 
 
 # Tekneye ve bilgisayara ait ayarlar: panelde hazir ayar secilince oldugu gibi kalir
-OWN = ('world.window', 'world.trees', 'world.boat', 'world.friction', 'payload.', 'motor.')
+OWN = ('world.window', 'world.trees', 'world.boat', 'world.friction', 'world.egypt', 'world.norway', 'payload.',
+       'motor.')
 
 
 class SimulationConfig:
@@ -54,6 +55,8 @@ class SimulationConfig:
         if key not in CATALOG:
             raise ValueError(f'bilinmeyen ayar: {key}')
         self.values[key] = CATALOG[key].parse(value)
+        if self.values[key] is True:
+            self.values.update(dict.fromkeys(CATALOG.rivals(key), False))
 
     def update(self, values):
         for key, value in values.items():
@@ -75,6 +78,28 @@ class SimulationConfig:
         """Varsayilandan farkli olanlar"""
         return {p.key: self.values[p.key] for p in CATALOG if self.values[p.key] != p.default}
 
+    def summary(self):
+        """{bolum: 'acik gruplar (varsayilandan farkli ayarlari)'}"""
+        out = {}
+        for section in CATALOG.sections:
+            parts = []
+            for group in section.groups:
+                on = not group.switch or self.values[group.switch]
+                changes = [self._words(p) for p in group.parameters if on and self.values[p.key] != p.default]
+                if changes or group.switch and on != group.enabled:
+                    parts.append(group.title + (f' ({", ".join(changes)})' if changes else '' if on else ' kapalı'))
+            if parts:
+                out[section.title] = ', '.join(parts)
+        return out
+
+    def _words(self, parameter):
+        value = self.values[parameter.key]
+        if isinstance(value, bool):
+            return parameter.label + ('' if value else ' kapalı')
+        if parameter.choices:
+            return dict(parameter.choices)[value]
+        return f'{parameter.label} {value:g} {parameter.unit}'.rstrip()
+
     @classmethod
     def load(cls, name):
         """Dosya yolu ya da hazir ayar adi. Dosyada olmayan ayarlar varsayilan kalir"""
@@ -89,8 +114,13 @@ class SimulationConfig:
             raise ValueError(f'{path}: {e}') from None
 
     def with_preset(self, name):
-        """Hazir ayarli yeni takim; tekneye ve bilgisayara ait ayarlar, hazir ayar degistirmiyorsa korunur"""
+        """Hazir ayarli yeni takim; tekneye ve bilgisayara ait ayarlar, hazir ayar degistirmiyorsa korunur.
+        Parkurlu hazir ayar, secili parkuru degistirmez"""
         new = type(self).load(name)
+        ticks = [g.switch for g in COURSES.groups]
+        for key in ticks:
+            if self[key] and any(new[k] for k in ticks):
+                new[key] = True
         for key, value in self.values.items():
             own = key.startswith(OWN) or key.endswith('_scale')
             if own and new[key] == CATALOG[key].default:

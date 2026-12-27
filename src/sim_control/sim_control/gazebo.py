@@ -92,6 +92,17 @@ class GazeboLink:
             self._settings = {t: ({}, 0.0) for t in TOPICS}
             self._hydro, self._pose = ({}, 0.0), ({}, 0.0)
 
+    def reset_command(self):
+        """Dunyayi basa alan komut: tekne baslangica doner, samandiralar yerine gecer, saat sifirlanir. Oldugunda
+        'data: true' yazar. Dunya yoksa None.
+
+        node.request() kullanilmaz: yaniti beklerken Python'u durdurur. O sirada bir abonelik mesaji gelirse yanit
+        islenemez ve panel, sure dolana kadar donar.
+        """
+        name = next((s for s in self.node.service_list() if s.startswith('/world/') and s.endswith('/control')), None)
+        return name and ['gz', 'service', '-s', name, '--reqtype', 'gz.msgs.WorldControl', '--reptype', 'gz.msgs.Boolean',
+                         '--timeout', '3000', '--req', 'reset: {all: true}']
+
     def send(self, values):
         """Yalnizca calisirken degisebilen ayarlar gonderilir"""
         for target, publisher in self.publishers.items():

@@ -1,12 +1,45 @@
 """Baska programlari kendi oturumlarinda baslatir ve geride surec birakmadan kapatir"""
+import glob
 import os
+import shutil
 import signal
 import subprocess
+import sys
 import time
 
 FOLDER = os.path.expanduser('~/.ros/ituas')
 LAST_CONFIG = os.path.join(FOLDER, 'son_ayarlar.yaml')
 LOG = os.path.join(FOLDER, 'simulasyon.log')
+RECORDINGS = os.path.join(FOLDER, 'kayitlar')
+SETTINGS = 'ayarlar.yaml'                     # kayit klasorunde, simulasyonun ayarlari
+
+
+def running_settings(pid):
+    """Launch dosyasinin, calistigi surece simulasyonun ayarlarini tuttugu dosya"""
+    return os.path.join(FOLDER, f'calisan_{pid}.yaml')
+
+
+def current_settings():
+    """Calisan simulasyonun ayar dosyasi, yoksa None. Birden coksa en son acilan"""
+    alive = []
+    for path in glob.glob(running_settings('*')):
+        try:
+            with open(f'/proc/{path.rpartition("_")[2][:-5]}/cmdline', 'rb') as f:
+                if b'launch' in f.read():
+                    alive.append((os.path.getmtime(path), path))
+        except OSError:                       # simulasyon zorla kapatilmis, dosyasi geride kalmis
+            pass
+    return max(alive)[1] if alive else None
+
+
+def copy_settings(folder):
+    """Calisan simulasyonun ayarlarini kayit klasorune kopyalar; calisan yoksa False"""
+    path = current_settings()
+    try:
+        shutil.copyfile(path or '', os.path.join(folder, SETTINGS))
+    except OSError:                           # calisan yok ya da tam bu sirada kapandi
+        return False
+    return True
 
 
 class Session:
@@ -91,3 +124,37 @@ class SimulationProcess(Session):
                 return ''.join(f.readlines()[-lines:])
         except OSError:
             return ''
+
+
+class RecorderProcess(Session):
+    """Topicleri kaydeden ayri surec: panel takilsa da veri kaybolmaz"""
+    OUTPUT = os.path.join(FOLDER, 'kayit.log')
+
+    def __init__(self):
+        super().__init__()
+        self.began, self.took = 0.0, 0.0      # baslama ani; biten kaydin suresi, s
+
+    def start(self, folder, camera, clouds):
+        os.makedirs(FOLDER, exist_ok=True)
+        options = ['--with-parent', '-o', folder] + ([] if camera else ['--no-camera']) + (['--clouds'] if clouds else [])
+        with open(self.OUTPUT, 'w') as log:
+            self._begin(subprocess.Popen([sys.executable, '-m', 'sim_control.recorder', *options], stdout=log,
+                                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True))
+        self.began = time.monotonic()
+
+    def poll(self):
+        super().poll()
+        if self.running:
+            self.took = time.monotonic() - self.began
+
+    def said(self):
+        """Kaydedicinin yazdiklari"""
+        try:
+            with open(self.OUTPUT, encoding='utf-8', errors='replace') as f:
+                return f.read().splitlines()
+        except OSError:
+            return []
+
+    def path(self):
+        """Yazilan kaydin klasoru; henuz acilmadiysa bos"""
+        return next((line.partition(': ')[2] for line in self.said() if line.startswith('Kayıt başladı: ')), '')

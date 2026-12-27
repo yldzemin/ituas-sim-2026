@@ -10,23 +10,9 @@ from dataclasses import dataclass
 
 import yaml
 
-GRAVITY = 9.8
-WATER_DENSITY = 998.6                         # kg/m3, 18 C tatli su
-CHAIN_WEIGHT = 30.0                           # N, samandira zincirinin sudaki agirligi (BuoyModel ile ayni)
-
-
-@dataclass(frozen=True)
-class Pose:
-    x: float = 0.0
-    y: float = 0.0
-    yaw: float = 0.0
-
-    def __mul__(self, other):
-        c, s = math.cos(self.yaw), math.sin(self.yaw)
-        return Pose(self.x + c * other.x - s * other.y, self.y + s * other.x + c * other.y, self.yaw + other.yaw)
-
-    def text(self, z=0.0):
-        return f'{self.x:.4f} {self.y:.4f} {z:.4f} 0 0 {self.yaw:.6f}'
+from .course import COURSES, ITU
+from .geometry import gps
+from .sdf import Pose, xml
 
 
 @dataclass(frozen=True)
@@ -46,14 +32,10 @@ BOATS = {
 }
 
 
-def xml(text):
-    return ET.fromstring(text)
-
-
 class Environment:
     """Bos su: her yone uzanir, dibi duzdur. Butun ortamlarda x dogu, y kuzeydir"""
-    origin = (41.101948, 29.031219)           # dunya orijininin enlem ve boylami (GPS icin)
-    course = Pose(10.0, 0.0, 0.0)             # parkurun yeri; acik suda 2025 dunyasiyla ayni
+    origin = None                             # dunya orijininin enlem ve boylami; None: parkurun yarisildigi yer
+    course = Pose(10.0, 0.0, 0.0)             # TEKNOFEST parkurunun yeri; acik suda 2025 dunyasiyla ayni
 
     def __init__(self, folder):
         self.folder = folder
@@ -63,7 +45,7 @@ class Environment:
 
 
 class Pond(Environment):
-    """ITU goleti. Parkur ancak goletin uzun ekseni boyunca sigdigi icin 120 derece donuktur"""
+    """ITU goleti. TEKNOFEST parkuru ancak goletin uzun ekseni boyunca sigdigi icin 120 derece donuktur"""
 
     def __init__(self, folder):
         super().__init__(folder)
@@ -93,55 +75,10 @@ class Pond(Environment):
 ENVIRONMENTS = {'acik_su': Environment, 'golet': Pond}
 
 
-class Course:
-    """TEKNOFEST parkuru: samandiralar ve iskele"""
-    START = Pose(-65.75, 4.24, 0.0)           # ilk kapinin onu, parkurun kendi ekseninde
-
-    def __init__(self, folder, pose):
-        self.pose, self.start = pose, pose * self.START
-        with open(os.path.join(folder, 'maps', 'parkur-teknofest.yaml')) as f:
-            self.data = yaml.safe_load(f)
-
-    def drawn_volume(self):
-        """Samandiranin cizimdeki su cizgisi altinda kalan hacmi"""
-        p = [q for q in self.data['profile'] if q[0] <= 0.0]
-        return sum(math.pi * (b[0] - a[0]) / 3 * (a[1] ** 2 + a[1] * b[1] + b[1] ** 2) for a, b in zip(p, p[1:]))
-
-    def build(self, world, config):
-        dock = self.data['dock']
-        size = ' '.join(str(s) for s in dock['size'])
-        world.add(xml(f'''<model name="iskele"><static>true</static>
-          <pose>{(self.pose * Pose(dock['x'], dock['y'])).text(dock['z'])}</pose>
-          <link name="link">
-            <collision name="c"><geometry><box><size>{size}</size></box></geometry></collision>
-            <visual name="v"><geometry><box><size>{size}</size></box></geometry>
-              <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.08 0.08 0.08 1</diffuse></material></visual>
-          </link></model>'''))
-        mass = config['world.buoy_mass'] or WATER_DENSITY * self.drawn_volume() - CHAIN_WEIGHT / GRAVITY
-        for i, b in enumerate(self.data['buoys']):
-            world.add(self.buoy(f'samandira_{i:02d}_{b["color"]}', self.pose * Pose(b['x'], b['y']),
-                                self.data['colors'][b['color']], mass, config['world.buoys_float']))
-
-    def buoy(self, name, pose, color, mass, floating):
-        rgb = ' '.join(f'{c:.2f}' for c in color)
-        profile = '  '.join(f'{z} {r}' for z, r in self.data['profile'])
-        body = f'''<inertial><pose>0 0 -0.3 0 0 0</pose><mass>{mass:.3f}</mass><inertia>
-            <ixx>{0.075 * mass:.4f}</ixx><iyy>{0.075 * mass:.4f}</iyy><izz>{0.03 * mass:.4f}</izz>
-            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>'''
-        plugin = f'''<plugin filename="libItuasBuoy.so" name="ituas::Buoy">
-            <link>link</link><profile>{profile}</profile></plugin>'''
-        return xml(f'''<model name="{name}">{'' if floating else '<static>true</static>'}
-          <pose>{pose.text()}</pose>
-          <link name="link">{body}
-            <collision name="ust"><geometry><sphere><radius>0.3</radius></sphere></geometry></collision>
-            <collision name="alt"><pose>0 0 -0.29 0 0 0</pose>
-              <geometry><sphere><radius>0.21</radius></sphere></geometry></collision>
-            <collision name="direk"><pose>0 0 0.6 0 0 0</pose>
-              <geometry><cylinder><radius>0.04</radius><length>0.8</length></cylinder></geometry></collision>
-            <visual name="v"><geometry><mesh><uri>model://samandira/meshes/samandira.obj</uri></mesh></geometry>
-              <material><ambient>{rgb} 1</ambient><diffuse>{rgb} 1</diffuse><specular>0.3 0.3 0.3 1</specular>
-              </material></visual>
-          </link>{plugin if floating else ''}</model>''')
+def course_of(config, folder, environment=None):
+    """Ayarlarda secili parkur, yoksa None. folder: sim_files/worlds"""
+    kind = next((kind for key, kind in COURSES.items() if config[key]), None)
+    return kind and kind(folder, config, environment or ENVIRONMENTS[config['world.environment']](folder))
 
 
 class WorldBuilder:
@@ -157,7 +94,8 @@ class WorldBuilder:
             raise ValueError(f'{base} içinde <world> yok')
         self.warnings = []
         self.environment = ENVIRONMENTS[config['world.environment']](self.folder)
-        self.course = Course(self.folder, self.environment.course) if config['world.course'] else None
+        self.course = course_of(config, self.folder, self.environment)
+        self.origin = self.environment.origin or (self.course.origin if self.course else ITU)
         self._assemble()
 
     @property
@@ -167,6 +105,14 @@ class WorldBuilder:
         if c['world.start_custom']:
             return Pose(c['world.start_x'], c['world.start_y'], math.radians(c['world.start_yaw']))
         return self.course.start if self.course else Pose()
+
+    def points(self):
+        """Parkurun GPS noktalari, gidis sirasiyla. Yarismada takimlara baslamadan verilir"""
+        out = {}
+        for name, p in (self.course.points if self.course else {}).items():
+            lat, lon = gps(self.origin, p.x, p.y)
+            out[name] = {'enlem': round(lat, 7), 'boylam': round(lon, 7), 'x': round(p.x, 2), 'y': round(p.y, 2)}
+        return out
 
     def sun(self):
         """Gunese dogru birim vektor"""
@@ -212,13 +158,13 @@ class WorldBuilder:
 
         self.environment.build(self, self.config)
         if self.course:
-            self.course.build(self, self.config)
+            self.course.build(self)
         for kind in ('imu', 'navsat'):
             if self.world.find(f"plugin[@filename='gz-sim-{kind}-system']") is None:
                 name = {'imu': 'Imu', 'navsat': 'NavSat'}[kind]
                 self.add(ET.Element('plugin', filename=f'gz-sim-{kind}-system', name=f'gz::sim::systems::{name}'))
         if self.world.find('spherical_coordinates') is None:
-            lat, lon = self.environment.origin
+            lat, lon = self.origin
             self.add(xml(f'''<spherical_coordinates><surface_model>EARTH_WGS84</surface_model>
               <world_frame_orientation>ENU</world_frame_orientation>
               <latitude_deg>{lat}</latitude_deg><longitude_deg>{lon}</longitude_deg>

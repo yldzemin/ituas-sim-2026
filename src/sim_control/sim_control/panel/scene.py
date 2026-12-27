@@ -10,7 +10,7 @@ from PyQt5.QtGui import QColor, QFontMetricsF, QPen
 from PyQt5.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSplitter, QVBoxLayout,
                              QWidget)
 
-from ..frames import NoTransform
+from ..frames import Frames, NoTransform
 from .gl import Eye, Renderer
 from .layers import GENERAL, GROUPS, FramesLayer, GridLayer, World, layer_for
 from .live import BOAT, FAINT, TEXT
@@ -252,7 +252,7 @@ class ScenePage(QWidget):
         self.settings = dict(saved.get('settings', {}))        # anahtar -> ayarlar; tiki kalkinca da hatirlanir
         self.fixed = str(saved.get('fixed', ''))               # secilen sabit cerceve; bos: kendiliginden
         self.layers, self.chosen = {}, ''                      # tikli ve cizilebilir olanlar; ayarlari gorunen
-        self.readers, self.restarts, self.due = (), 0, 0.0
+        self.readers, self.restarts, self.epoch, self.due = (), 0, monitor.epoch, 0.0
         self._build()
         self.follow.setChecked(bool(saved.get('follow', True)))
         self.flat.setChecked(bool(saved.get('flat', False)))
@@ -301,6 +301,8 @@ class ScenePage(QWidget):
         bar.addStretch()
         bar.addWidget(wipe)
         bar.addWidget(home)
+        for w in (self.tools[AIM], wipe):     # kayit izlenirken hedef verilemez, yol da kayittan gelir
+            w.setVisible(self.monitor.live)
         right = QWidget()
         column = QVBoxLayout(right)
         column.setContentsMargins(0, 0, 10, 10)
@@ -490,6 +492,9 @@ class ScenePage(QWidget):
                 layer.listen(on)
 
     def _tick(self):
+        if self.epoch != self.monitor.epoch:  # kayitta baska bir ana atlandi
+            self.epoch, self.world.frames, self.restarts = self.monitor.epoch, Frames(), 0
+            self.wipe()
         frames, now = self.world.frames, time.monotonic()
         for reader, static in self.readers:
             for _, message in reader.take():
@@ -529,7 +534,8 @@ class ScenePage(QWidget):
             self.box.show_layer(row.text, about if layer else 'Göstermek için tikleyin.', layer)
         self.empty.setVisible(len(rows) == len(BASIC))
         self.empty.setText(f'ROS 2 açılamadı: {self.monitor.error}' if self.monitor.error else
-                           'Simülasyonu başlatınca tekne, lidar, kamera ve yol burada listelenir.')
+                           'Simülasyonu başlatınca tekne, lidar, kamera ve yol burada listelenir.' if self.monitor.live
+                           else 'Bu kayıtta 3B gösterilebilecek bir topic yok.')
 
     # ------------------------------------------------------------ kapanis
     def saved(self):

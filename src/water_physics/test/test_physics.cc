@@ -13,6 +13,7 @@
 
 #include "../src/hydro/BoatModel.hh"
 #include "../src/hydro/BuoyModel.hh"
+#include "../src/hydro/Encounter.hh"
 
 using namespace ituas;
 
@@ -236,4 +237,62 @@ TEST(Buoy, SuCizgisindeYuzerVeDogrulur)
   s.run(60.0);
   EXPECT_NEAR(s.body.position.z(), 0.0, 0.01);
   EXPECT_LT(s.tilt(), 2.0);
+}
+
+/// Hedef dumduz giderken iki teknenin en yakin gectigi mesafe. _speed: hedefin hizi, _late: engel tekne kalktiktan
+/// _late saniye sonra hedefin hizi _after olur
+double closest(Encounter &_e, double _speed, double _late = 1e9, double _after = 0.0)
+{
+  Eigen::Vector2d boat(0, 0);
+  double best = 1e9, moving = 0.0;
+  for (int i = 0; i < 40000; ++i)
+  {
+    boat.x() += (moving > _late ? _after : _speed) * kStep;
+    _e.step(boat, kStep);
+    moving += _e.waiting() ? 0.0 : kStep;
+    best = std::min(best, (_e.position() - boat).norm());
+  }
+  return best;
+}
+
+TEST(Encounter, DikGelenTekneCarpismaRotasindadir)
+{
+  for (double degrees : {80.0, 90.0, 100.0})
+    for (double speed : {0.5, 1.03, 1.5})          // gorevin hizi 2 knot = 1.03 m/s
+    {
+      const double a = degrees * kPi / 180.0;
+      const Eigen::Vector2d meet(32, 0), way(std::cos(a), std::sin(a));
+      Encounter e({{meet - 20 * way, meet + 15 * way}, meet, {0, 0}, 1.286});
+      EXPECT_LT(closest(e, speed), 0.4) << degrees << " derece, " << speed << " m/s";
+    }
+}
+
+TEST(Encounter, KarsidanGelenTekneAnsizinHedefeDoner)
+{
+  for (double x : {26.0, 38.0})
+  {
+    Encounter steady({{{x + 20, -6.7}, {x, -6.7}, {x, 15}}, {x, 0}, {0, 0}, 1.286});
+    EXPECT_NEAR(std::abs(steady.heading()), kPi, 1e-9);       // once karsidan, paralel
+    EXPECT_LT(closest(steady, 1.03), 0.4) << x;
+    // Hedef engel tekne kalktiktan sonra yavaslasa da donusteki hizina gore rota secer
+    Encounter slowed({{{x + 20, -6.7}, {x, -6.7}, {x, 15}}, {x, 0}, {0, 0}, 1.286});
+    EXPECT_LT(closest(slowed, 1.03, 5.0, 0.8), 0.6) << x;
+  }
+}
+
+TEST(Encounter, HedefGelmedenKalkmazDonunceBastanBaslar)
+{
+  const Eigen::Vector2d start(32, -20);
+  Encounter e({{start, {32, 15}}, {32, 0}, {0, 0}, 1.286});
+  for (int i = 0; i < 20000; ++i)
+    e.step({0.0, 0.0}, kStep);
+  EXPECT_TRUE(e.waiting());
+  closest(e, 1.03);
+  EXPECT_FALSE(e.waiting());
+  EXPECT_NEAR(e.speed(), 0.0, 1e-9);                          // gecti ve durdu
+  EXPECT_NEAR(e.position().y(), 15.0, 3.0);
+  e.step({1.0, 0.5}, kStep);                                  // hedef basa dondu
+  EXPECT_TRUE(e.waiting());
+  EXPECT_LT((e.position() - start).norm(), 1e-9);
+  EXPECT_LT(closest(e, 1.03), 0.4);
 }

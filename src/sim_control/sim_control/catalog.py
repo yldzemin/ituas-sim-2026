@@ -25,16 +25,12 @@ WORLD = Section('Ortam', (
         P('world.environment', 'Ortam', 'golet', choices=(
             ('golet', 'İTÜ göleti (arazi, ağaçlar, kıyı)'), ('acik_su', 'Açık su (boş)'))),
         P('world.trees', 'Ağaç ve binalar', True, hint='Yavaş bilgisayarda kapatın'),
+        P('world.buoys_float', 'Şamandıralar yüzsün', True,
+          hint='Açık: dalgayla oynar, çarpınca itilir. Kapalı: yerinden kımıldamaz'),
         P('world.window', 'Gazebo penceresi', True, hint='Kapalıyken daha hızlı çalışır; sensörler yine yayınlanır'),
         P('world.sun_elevation', 'Güneş yüksekliği', 60.0, 3, 90, 1, '°', 'Alçak güneş kamerada parlama yapar'),
         P('world.sun_azimuth', 'Güneşin yönü', -11.0, -180, 180, 1, '°', '0° = +x tarafında'),
     )),
-    Group('TEKNOFEST parkuru', (
-        P('world.buoys_float', 'Şamandıralar yüzsün', True,
-          hint='Açık: dalgayla oynar, çarpınca itilir. Kapalı: yerinden kımıldamaz'),
-        P('world.buoy_mass', 'Şamandıra kütlesi', 0.0, 0, 120, 1, 'kg',
-          '0: çizimdeki su çizgisinde yüzecek kütle (yaklaşık 77 kg)'),
-    ), 'world.course', False, '74 şamandıra, 12 engel, 3 hedef ve iskele'),
     Group('Tekne', (
         P('world.boat', 'Model', 'ship', choices=(
             ('ship', '2026 teknesi (5,2 kg)'), ('boat_2025', '2025 modeli (2 kat ölçek, 99 kg)'))),
@@ -45,7 +41,7 @@ WORLD = Section('Ortam', (
         P('world.start_x', 'x', 0.0, -200, 200, 0.5, 'm'),
         P('world.start_y', 'y', 0.0, -200, 200, 0.5, 'm'),
         P('world.start_yaw', 'Yön', 0.0, -180, 180, 5, '°'),
-    ), 'world.start_custom', False, 'Kapalıyken tekne ortama uygun yerde başlar (parkurda ilk kapının önü)'),
+    ), 'world.start_custom', False, 'Kapalıyken tekne parkurun başlangıcında, parkur yoksa ortada başlar'),
     Group('Takılı sensörler', (
         P('world.lidar', 'Lidar  /scan', True),
         P('world.camera', 'Kamera  /camera/image_raw', True),
@@ -56,6 +52,37 @@ WORLD = Section('Ortam', (
           hint='Kapalıyken sensörler doğrudan ve kusursuz yayınlanır, Sensörler sekmesi etkisizdir'),
     )),
 ), 'world', 'Bu sekmedeki değişiklikler simülasyon yeniden başlatılınca geçerli olur.')
+
+COURSES = Section('Parkurlar', (
+    Group('Mısır', (
+        P('world.egypt_task', 'Görev', '9.2', choices=(
+            ('9.2', '9.2: Boğaz, 2 kapı'), ('9.3', '9.3: Kıvrımlı kanal'),
+            ('9.4', '9.4: Doğru işarete yaklaşma'), ('9.5', '9.5: Yanan gemiyi bulma')),
+          hint='Numaralar 2026 kural kitabındandır. Çekme testinin (9.1) parkuru yoktur'),
+        P('world.egypt_target', 'Aranan işaret', 'kirmizi_hilal', choices=(
+            ('kirmizi_hilal', 'Kırmızı hilal'), ('kirmizi_yildiz', 'Kırmızı yıldız'),
+            ('yesil_carpi', 'Yeşil çarpı'), ('siyah_carpi', 'Siyah çarpı')),
+          hint='9.4\'ün hedefi. Hangisi olduğunu kural kitabı yazmaz; burada yalnızca hakem kullanır'),
+    ), 'world.course_egypt', False,
+        'ICMTC, Kahire. 2026 kural kitabından; kitapta yazmayan ölçüler tahmindir'),
+    Group('Norveç', (
+        P('world.norway_task', 'Görev', '1', choices=(
+            ('1', '1: GPS noktaları ve 10 kapı'), ('2', '2: Yön işaretleri'),
+            ('3.1', '3.1: Engel tekne sancaktan'), ('3.2', '3.2: Engel tekne karşıdan, ansızın döner'),
+            ('4.1', '4.1: Yanaşma, 2 m yer'), ('4.2', '4.2: Paralel yanaşma, 4 m yer')),
+          hint='Numaralar 2025 el kitabındandır. 2027\'de 1 ve 2 tek görev oldu, engel tekne 2, yanaşma 3. '
+               '4. görev bunların karışımı, yarışmada açıklanacak'),
+        P('world.norway_seed', 'Rastgelelik tohumu', 0, 0, 9999, 1,
+          hint='Engel teknenin yeri ve açısı. 0: her başlatmada değişir. Aynı sayı aynı karşılaşmayı üretir'),
+    ), 'world.course_norway', False,
+        'Njord Challenge, Trondheim. 2027 yerleşimi henüz yayınlanmadı: 2025 çizimleri, 2027 şamandıraları'),
+    Group('TEKNOFEST', (
+        P('world.target', 'Hedef rengi', 'kirmizi', choices=(('kirmizi', 'Kırmızı'), ('koyu_yesil', 'Yeşil'), ('siyah', 'Siyah')),
+          hint='3. parkurda değilecek hedef. Yarışmada alana girince söylenir; burada yalnızca hakem kullanır'),
+        P('world.buoy_mass', 'Şamandıra kütlesi', 0.0, 0, 120, 1, 'kg',
+          '0: çizimdeki su çizgisinde yüzecek kütle (yaklaşık 77 kg)'),
+    ), 'world.course', False, '74 şamandıra, 12 engel, 3 hedef ve iskele'),
+), 'world', 'Aynı anda bir parkur açılabilir. Değişiklikler simülasyon yeniden başlatılınca geçerli olur.', single=True)
 
 WATER = Section('Su ve dalga', (
     Group('Dalga', (
@@ -133,4 +160,4 @@ MOTOR = Section('Motor ve yük', (
 
 SENSORS = tuple(Section(title, groups, 'sensors', hint) for title, groups, hint in registry.sections())
 
-CATALOG = Catalog((WORLD, WATER, CURRENT, WIND, FORCES, MOTOR) + SENSORS)
+CATALOG = Catalog((WORLD, COURSES, WATER, CURRENT, WIND, FORCES, MOTOR) + SENSORS)

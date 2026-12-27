@@ -1,0 +1,26 @@
+# Njord Challenge, gorev 4.2: 4 m genis yere iskeleye paralel yanas, 5 s dur, GPS 12'ye git.
+# 2027 yerlesimi 2027 basinda yayinlanacak. Kaynak: 2025 el kitabi, bolum 9.4; aciklamalar gorev_4_1.yaml ile ayni.
+# x: cizimin sagi, y: yukarisi; birim m, acilar derece.
+origin: [63.43993, 10.41706]
+place:
+  golet: [8, 8, 90]
+  acik_su: [10, 0, 90]
+start: [0, 0, 90]
+points:
+  '11': [0.0, 0.0]
+  '12': [-19.0, 16.0]
+buoys:
+  kirmizi: [[-2.5, 3], [-2.5, 8], [-2.5, 13], [-19, 13.5]]
+  yesil: [[2.5, 3], [2.5, 8], [2.5, 13], [-19, 18.5]]
+boxes:
+  iskele_arka: [0, 20.35, 0, 4.39, 0.7, 0.6]
+  iskele_sol: [-2.13, 19, 0, 0.13, 2, 0.6]
+  iskele_sag: [2.13, 19, 0, 0.13, 2, 0.6]
+tags:                         # sira numarasi: 0 arka duvar, 1 ve 2 parmak uclari
+  - [0, 20.0, 0.42, -90]
+  - [-2.13, 18.0, 0.42, -90]
+  - [2.13, 18.0, 0.42, -90]
+judge:                        # hakem. sides: kapinin solundaki ve sagindaki renk; route: gidis sirasi (k1: ilk kapi)
+  sides: [kirmizi, yesil]
+  route: ['11', k1, k2, k3, yer, '12', k4]              # 12 son kapinin ortasinda
+  berth: {size: [4.13, 2.0], at: [[0, 19]], parallel: true}         # boy en ve yerin ortasi

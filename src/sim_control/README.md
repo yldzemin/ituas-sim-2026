@@ -9,13 +9,13 @@ ros2 run sim_control panel                       # panel; simülasyonu buradan b
 ros2 launch sim_files start_sim.launch.py panel:=true    # simülasyonla birlikte
 ```
 
-Sol menüde dört başlık vardır: **Sim**, **Scripts**, **Topicler** ve **3B görünüm**. Açık pencereler, tikler ve yerleşim panel kapanınca saklanır (`~/.ros/ituas/panel.json`).
+Sol menüde altı başlık vardır: **Sim**, **Scripts**, **Topicler**, **3B görünüm**, **Hakem** ve **Kayıtlar**. Açık pencereler, tikler ve yerleşim panel kapanınca saklanır (`~/.ros/ituas/panel.json`).
 
 ### Sim
 
 - Başlığa tıklayınca bölümler açılıp kapanır. Bir bölüm seçin, istediğiniz etkileri tikleyin. Ayarın üstüne gelince açıklaması görünür.
-- Fizik ve sensör ayarları anında uygulanır. **Ortam** sekmesi simülasyon yeniden başlatılınca geçerli olur; panel bunu hatırlatır.
-- Hazır ayar seçince ortam ve hava değişir. Tekneye ve bilgisayara ait ayarlar (ek yük, motor, direnç çarpanları, pencere) olduğu gibi kalır.
+- Fizik ve sensör ayarları anında uygulanır. **Ortam** ve **Parkurlar** sekmeleri simülasyon yeniden başlatılınca geçerli olur; panel bunu hatırlatır.
+- Hazır ayar seçince ortam ve hava değişir. Tekneye ve bilgisayara ait ayarlar (ek yük, motor, direnç çarpanları, pencere) olduğu gibi kalır. Seçtiğiniz parkur da kalır, hazır ayar parkursuz değilse.
 - **Kaydet…** yalnızca değiştirdiğiniz ayarları yazar. Dosya `config:=/yol/ayarim.yaml` ile de kullanılabilir:
 
   ```yaml
@@ -79,6 +79,56 @@ RViz2'nin yaptığı işi panelin içinde yapar. Soldaki listeden görmek istedi
 - **Sabit çerçeve** RViz'deki *Fixed Frame*'dir. Otomatikte `odom` seçilir; `base_link` seçilirse dünya teknenin etrafında döner.
 - Bir katmanda **sorun var** yazıyorsa üstüne tıklayın, nedeni altta yazar (örneğin eksik TF).
 
+### Hakem
+
+**Sim → Parkurlar**'dan seçilen parkurda koşuyu puanlar. Simülasyon panelden de terminalden de açılmış olabilir; sayfa açık değilken de sayar.
+
+- **Harita:** Geçilen kapılar kalın yeşil, kalanlar kesik çizgidir. Çarpmalar ve parkurdan çıkışlar çarpıyla işaretlenir. Tekerlek yakınlaştırır, sürükleyince kayar, çift tıklayınca tamamı görünür; şamandıranın üstüne gelince adı yazar.
+- **Çizelge:** Ölçülen değer ve puanı. Satırın üstüne gelince neye göre ölçüldüğü görünür. **jüri** yazanları simülasyon ölçemez, `–` puanın görev bitince belli olacağını gösterir.
+- **Süre** motorlar ilk döndüğünde başlar.
+- **Yeni deneme** dünyayı başa alır. Tekne başa her dönüşünde yeni bir deneme açılır, eskilerin sonucu listede kalır.
+- Çarpmalar `/raw/contacts` topicinden sayılır. Bu topic gelmiyorsa sayfa çarpmaların sayılamadığını yazar.
+
+Puanlama yarışmaların kurallarındandır: TEKNOFEST 2026 şartnamesi (5.5.3, 5.5.4), Njord 2026 puan çizelgesi, ICMTC 2026 kural kitabı. Kuralların sayı vermediği yerlerde şu sınırları biz seçtik:
+
+| Sınır | Değer | Yeri |
+|---|---|---|
+| GPS noktasına ulaşma | 2 m yakınından geçmek | `judge.py`, `Point` |
+| Aynı çarpma sayılan ara | 2 s | `judge.py`, `Hit` |
+| Kapı kenarında ve parkur sınırında pay | 0,3 m | `judge.py`, `Gate`, `Border` |
+| Devrilme | 1 s ters durmak | `judge.py`, `Judge` |
+| Norveç: güvenli mesafe | Şamandıraya 0,5 m, engel tekneye 2 m | `rules/njord.py` |
+| Norveç: rotada kalma, kapının ortası | En çok 2,5 m sapma, ortalama 0,75 m | `rules/njord.py` |
+| Norveç: yol aramadan ilerleme | En çok 5 s duruş | `rules/njord.py` |
+| Norveç: yanaşma | Yerin içinde 0,5 m/s, düz yolun 1,25 katı, paralelde 15° | `rules/njord.py` |
+
+Norveç'te bitmeyen görev 0 puan alır.
+
+### Kayıtlar
+
+Yayındaki bütün topicleri (sensörler, kamera, teknenin hareketi, motor komutları, kendi node'larınızınkiler) diske yazar ve sonradan izletir.
+
+- Üstteki **● Kayıt** düğmesi hangi sayfada olursanız olun kaydı başlatır ve bitirir. **Simülasyonla birlikte** tikliyse **Başlat** kaydı da başlatır, simülasyon kapanınca kayıt biter.
+- Kayıtlar `~/.ros/ituas/kayitlar/` altında, adını sistem saatinden alan klasörlerdedir. Klasörün adını değiştirirseniz listede o ad görünür. Yanında simülasyonun ayarları da saklanır: hangi parkur, dalga ve rüzgârda alındığı listede yazar.
+- Kamera JPEG olarak yazılır, kamerayla birlikte dakikada yaklaşık 70 MB, kamerasız 4 MB tutar. Derinlik görüntüsü ve nokta bulutu istenirse eklenir. Bozulmamış kamera (`/raw/...` görüntüleri) yazılmaz.
+- Diskte 1 GB'tan az yer kalınca kayıt kendiliğinden biter. Bilgisayar kapanırsa o ana kadar yazılanlar açılırken kurtarılır.
+
+Bir kaydı çift tıklayınca açılır:
+
+| Sekme | İçinde ne var |
+|---|---|
+| **Grafikler** | Bütün ölçümlerin baştan sona grafiği. Tekerlek yakınlaştırır, sürükleyince kayar, tıklanan ana gidilir, çift tıklayınca tamamı görünür |
+| **Topicler**, **3B görünüm** | Canlıdaki sayfaların aynısı, o anı gösterir |
+| **Hakem** | Koşunun puanı. Listeden bir olaya tıklayınca kayıt o ana gider. Parkurda alınmamış kayıtlarda görünmez |
+
+Alttaki çubuk kaydı oynatır, duraklatır (`Boşluk`) ve istenen ana götürür. **Dışa aktar** ölçümleri `.csv`, kamerayı `.mp4` olarak kaydın klasörüne yazar.
+
+Biçim standart ROS 2 kaydıdır (rosbag2, mcap): `ros2 bag play`, PlotJuggler ve Foxglove da açar. Tersi de geçerlidir, gerçek teknede `ros2 bag record -a` ile alınan kayıt **Başka yerden aç…** ile panelde izlenir. Kaydedici panelsiz de çalışır:
+
+```bash
+ros2 run sim_control record                 # Ctrl+C ile biter; --no-camera, --clouds, -o klasör
+```
+
 ## Sensör kirlilikleri
 
 Gazebo'nun kusursuz verisi `/raw/...` konularına gelir. `sensors` node'u seçilen etkileri uygulayıp asıl konularda yayınlar. Hiçbiri açık değilken veri değiştirilmeden geçer.
@@ -100,13 +150,20 @@ Gazebo'nun kusursuz verisi `/raw/...` konularına gelir. `sensors` node'u seçil
 | Dosya | Sınıflar | Görevi |
 |---|---|---|
 | `parameters.py` | `Parameter`, `Group`, `Section`, `Catalog` | Ayarların yapı taşları: tür, sınır, birim, açıklama |
-| `catalog.py` | `CATALOG` | 181 ayarın listesi. Panel, launch ve ayar dosyaları hep buradan okur |
+| `catalog.py` | `CATALOG` | 188 ayarın listesi. Panel, launch ve ayar dosyaları hep buradan okur |
 | `config.py` | `SimulationConfig` | Doğrulama, dosyaya kaydetme, hazır ayarlar |
-| `world.py` | `WorldBuilder`, `Environment`, `Pond`, `Course`, `RobotBuilder` | Seçimlerden Gazebo'nun world ve tekne dosyalarını üretir |
-| `launcher.py` | `Session`, `SimulationProcess` | Programları başlatır, durdurur, geride süreç bırakmaz |
+| `world.py` | `WorldBuilder`, `Environment`, `Pond`, `RobotBuilder` | Seçimlerden Gazebo'nun world ve tekne dosyalarını üretir |
+| `course.py` | `Course`, `Icmtc`, `Njord`, `Teknofest`, `Buoy` | Parkurlar ve şamandıra türleri |
+| `judge.py` | `Judge`, `Referee`, `Gate`, `Border`, `Hit` | Hakem: kapı, çarpma, çıkma, süre. `Referee` ROS mesajlarını ona çevirir |
+| `rules/` | `TeknofestJudge`, `NjordJudge`, `GateJudge`… | Her yarışmanın puanlaması |
+| `sdf.py` | `Pose` | Konum hesabı ve Gazebo dosyalarının yapı taşları |
+| `launcher.py` | `Session`, `SimulationProcess`, `RecorderProcess` | Programları başlatır, durdurur, geride süreç bırakmaz |
 | `gazebo.py` | `GazeboLink` | Çalışan simülasyondan okur, ayar gönderir |
 | `ros_topics.py` | `TopicMonitor`, `Topic`, `Reader` | ROS 2 topiclerini bulur, dinler, hızlarını ölçer, yayın yapar |
 | `fields.py` | `Field`, `read` | Herhangi bir ROS mesajını alan listesine çevirir |
+| `recorder.py` | `Recorder` | Topicleri ROS 2 kaydına yazan ayrı program |
+| `recording.py` | `Recording`, `Player` | Kaydı okur; `Player` onu `TopicMonitor` gibi sunar, bu yüzden sayfalar kayıtla da çalışır |
+| `export.py`, `images.py` | `export`, `rgb` | Kaydı CSV ve MP4'e çevirir; görüntü mesajlarını çözer |
 | `scripts.py` | `Script`, `PythonScript`, `CppScript`, `Program`, `ScriptCatalog` | Çalıştırılabilir dosyaları bulur, nasıl çalıştırılacaklarını bilir |
 | `terminal.py` | `TerminalProcess`, `Screen` | Programı sözde terminalde çalıştırır, çıktısını satırlara çevirir |
 | `frames.py`, `geometry.py` | `Frames` | Hangi parça nerede (TF), dönüş hesapları |
@@ -116,8 +173,10 @@ Gazebo'nun kusursuz verisi `/raw/...` konularına gelir. `sensors` node'u seçil
 | `panel/app.py` | `Panel`, `Menu`, `SectionPage` | Pencere ve sol menü |
 | `panel/scripts.py`, `console.py` | `ScriptsPage`, `Console` | Scripts sayfası |
 | `panel/topics.py`, `desk.py` | `TopicsPage`, `TopicPane`, `Desk` | Topicler sayfası ve sürüklenen pencereler |
-| `panel/views.py` | `View`, `ImageView`, `ScanView`, `TrackView`, `Chart` | Topiclerin görsel hâli |
+| `panel/views.py` | `View`, `ImageView`, `ScanView`, `TrackView`, `Chart`, `LogChart` | Topiclerin görsel hâli ve grafikler |
 | `panel/scene.py`, `gl.py` | `ScenePage`, `SceneView`, `Renderer`, `Eye` | 3B sayfası, OpenGL çizimi ve bakış |
+| `panel/judge.py` | `JudgePage`, `JudgeTab`, `CourseMap`, `Score` | Hakem sayfası ve kayıttaki sekmesi |
+| `panel/recordings.py`, `player.py` | `RecordingsPage`, `LogViewer`, `LogCharts`, `TimeBar` | Kayıtlar sayfası ve izleyici |
 | `panel/layers.py` | `Layer`, `TopicLayer`, `ScanLayer`, `MarkerLayer`… | 3B görünümün katmanları |
 
 ### Yeni sensör etkisi eklemek
@@ -190,6 +249,63 @@ LAYERS = {..., 'sensor_msgs/msg/Range': RangeLayer}
    ENVIRONMENTS = {'acik_su': Environment, 'golet': Pond, 'liman': Harbor}
    ```
 3. `catalog.py` içinde `world.environment` seçeneklerine `('liman', 'Liman')` ekleyin.
+
+### Yeni parkur eklemek
+
+1. Yerleri `sim_files/worlds/maps/liman/parkur.yaml` dosyasına yazın. `place` parkurun dünyadaki yeridir (x, y, derece), diğer yerler parkurun kendi eksenindedir (metre):
+
+   ```yaml
+   place:
+     golet: [0, 0, 90]
+     acik_su: [0, 0, 90]
+   start: [0, 0, 0]
+   points:
+     bitis: [40, 0]
+   buoys:
+     kirmizi: [[10, 2.5], [20, 2.5]]
+     yesil: [[10, -2.5], [20, -2.5]]
+   ```
+2. `course.py` içinde sınıfını yazıp `COURSES` listesine ekleyin:
+
+   ```python
+   class Harbor(Course):
+       kinds = {'kirmizi': NjordBuoy((0.6, RED)), 'yesil': NjordBuoy((0.6, GREEN))}
+
+       def file(self):
+           return 'liman/parkur.yaml'
+
+
+   COURSES = {..., 'world.course_harbor': Harbor}
+   ```
+3. `catalog.py` içinde parkur bölümüne `Group('Liman', (), 'world.course_harbor', False)` ekleyin.
+4. Hakem için `rules/` içinde `Judge` sınıfından türetin ve `rules/__init__.py`'deki `JUDGES` listesine ekleyin:
+
+   ```python
+   class HarborJudge(Judge):
+       LIMIT = 600.0                             # s
+
+       def __init__(self, course):
+           super().__init__(course)
+           sides = [[(p.x, p.y) for name, _, p in course.buoys() if color in name] for color in ('kirmizi', 'yesil')]
+           self.gates = [Gate(f'{i}. kapı', *ends) for i, ends in enumerate(zip(*sides), 1)]
+
+       def _moved(self, t, a, b):                # tekne a'dan b'ye geldi
+           for gate in self.gates:
+               if gate not in self.done and gate.passed(a, b):
+                   self.done.add(gate)
+                   self.note('good', gate.reached)
+           if len(self.done) == len(self.gates):
+               self.finish(DONE)
+
+       def tables(self):
+           passed = len(self.done)
+           return [Table('Görev', (Line('Kapı', f'{passed} / {len(self.gates)}', 10.0 * passed, 10.0 * len(self.gates)),
+                                   Line('Çarpma', self.touches(len(self.hits)))))]
+   ```
+
+   Harita, süre, çarpmalar ve denemeler kendiliğinden gelir.
+
+Yeni bir şamandıra şekli için `Buoy` sınıfından türetin. `profile` (yükseklik, yarıçap) hem fiziği hem kütleyi belirler; OBJ gövdesini `sim_files/tools/parkur_parcalari.py` üretir.
 
 ### Yeni fizik ayarı eklemek
 

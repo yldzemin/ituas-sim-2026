@@ -1,4 +1,8 @@
-"""ROS 2 topiclerini dinler: hangi topicler var, ne siklikta geliyor, istenenlerin mesajlari (Qt gerekmez)"""
+"""ROS 2 topiclerini dinler: hangi topicler var, ne siklikta geliyor, istenenlerin mesajlari (Qt gerekmez)
+
+Topicler ve 3B gorunum sayfalari TopicMonitor yerine recording.Player ile de calisir; ikisinin ortak yani:
+topics(), reader(), now(), since(), live, flowing, epoch.
+"""
 import functools
 import threading
 import time
@@ -17,9 +21,9 @@ try:
 except ImportError:                                                 # eski Jazzy surumleri
     from rclpy.executors import SingleThreadedExecutor as Executor
 
-NAME = 'sim_panel'
 LARGE = 100_000                               # bayt; bundan buyuk mesajlarin yalnizca sonuncusu bekletilir
 FRAMES = 'tf2_msgs/msg/TFMessage'
+LISTENERS = ('sim_panel', 'sim_recorder')     # her seyi dinleyen kendi node'larimiz; listelerde gorunmezler
 
 
 class TopicStatus(NamedTuple):
@@ -109,7 +113,10 @@ class TopicMonitor:
 
     listening acikken hizlarini olcmek icin butun topicleri, kapaliyken yalnizca okuyucusu olanlari dinler.
     """
+    NODE = LISTENERS[0]
     SCAN = 0.5                                # s, topic listesinin yenilenme araligi
+    DEPTH = 10                                # islenmeyi bekleyebilen mesaj sayisi
+    live, flowing, epoch = True, True, 0      # canli veri; zaman akiyor; zaman kac kez geri sarildi
 
     def __init__(self):
         self.listening, self.error = False, ''                 # error: su an neden dinlenemiyor
@@ -130,6 +137,15 @@ class TopicMonitor:
             self._stop.set()
             self._thread.join()
             self._thread = None
+
+    @staticmethod
+    def now():
+        """Mesajlarin anlariyla ayni saat, s"""
+        return time.monotonic()
+
+    def since(self):
+        """Simdi temizlenen bir cizimde gecerli olacak ilk mesajin ani: daha eskisi onceki calismadan kalmadir"""
+        return self.now()
 
     def topics(self):
         """Gorunen butun topicler, ada gore sirali"""
@@ -161,7 +177,7 @@ class TopicMonitor:
         context = Context()
         try:
             rclpy.init(context=context)
-            node = Node(NAME, context=context, enable_rosout=False, start_parameter_services=False)
+            node = Node(self.NODE, context=context, enable_rosout=False, start_parameter_services=False)
             executor = Executor(context=context)
             executor.add_node(node)
         except Exception as e:                # ROS hic acilamiyor (ornegin secili DDS kurulu degil)
@@ -202,7 +218,7 @@ class TopicMonitor:
                 continue
             publishers = [e for e in node.get_publishers_info_by_topic(name) if self._counts(e, name in self._publishers)]
             subscribers = [e for e in node.get_subscriptions_info_by_topic(name) if self._counts(e, False)]
-            if publishers or subscribers:     # yalnizca panelin dinledigi topic artik yoktur
+            if publishers or subscribers:     # yalnizca bizim dinledigimiz topic artik yoktur
                 found[name] = (types[0], publishers, subscribers)
         with self.lock:
             kept = {n: t for n, t in self._topics.items() if n in found and t.type == found[n][0]}
@@ -211,17 +227,20 @@ class TopicMonitor:
                 topic = self._topics[name]
                 topic.publishers, topic.subscribers = (
                     tuple(sorted({e.node_name for e in ends})) for ends in (publishers, subscribers))
-            wanted = set(found) if self.listening else {r.name for r in self.readers} & set(found)
+            wanted = self._wanted(found)
         for name in list(self._subscriptions):
             if name not in wanted:
                 node.destroy_subscription(self._subscriptions.pop(name)[0])
         for name in wanted:
             self._subscribe(node, self._topics[name], [e.qos_profile for e in found[name][1]])
 
-    @staticmethod
-    def _counts(endpoint, own):
-        """Panelin kendi abonelikleri ve ros2 komutunun arka plan sureci topic listesine karismaz"""
-        return (own or endpoint.node_name != NAME) and not endpoint.node_name.startswith('_ros2cli_daemon')
+    def _wanted(self, found):
+        """found: {ad: (tur, yayincilar, dinleyenler)}. Dinlenecek topicler"""
+        return set(found) if self.listening else {r.name for r in self.readers} & set(found)
+
+    def _counts(self, endpoint, own):
+        """Kendi aboneliklerimiz ve ros2 komutunun arka plan sureci topic listesine karismaz"""
+        return (own or endpoint.node_name not in LISTENERS) and not endpoint.node_name.startswith('_ros2cli_daemon')
 
     def _subscribe(self, node, topic, offered):
         """Yayincilarin hepsiyle anlasan en guvenilir abonelik. Kayipli abonelikte kamera karesi duser, hiz yanlis cikar"""
@@ -233,7 +252,7 @@ class TopicMonitor:
         if old is not None:
             node.destroy_subscription(old)
         profile = QoSProfile(                 # mandalli topicte butun yayincilarin mesajlari bir anda gelir
-            depth=100 if latched else 10,
+            depth=100 if latched else self.DEPTH,
             reliability=ReliabilityPolicy.RELIABLE if reliable else ReliabilityPolicy.BEST_EFFORT,
             durability=DurabilityPolicy.TRANSIENT_LOCAL if latched else DurabilityPolicy.VOLATILE)
         topic.latched = topic.latched or latched

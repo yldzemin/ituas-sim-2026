@@ -1,0 +1,19 @@
+# Njord Challenge, gorev 3.2: engel tekne karsidan, sancak tarafinda paralel gelir ve ansizin tekneye doner (hiz 2 knot).
+# 2027 yerlesimi 2027 basinda yayinlanacak. Kaynak: 2025 el kitabi, bolum 9.3. Kapi ciftlerinin arasi metinde
+# 20-80 m; burada 40 m. x: kuzey (cizimin sagi), y: bati (cizimin yukarisi); birim m, acilar derece.
+origin: [63.43993, 10.41706]
+place:
+  golet: [-18, 2, 90]
+  acik_su: [0, -31, 90]
+start: [0, 0, 0]
+points:
+  '7': [0.0, 0.0]
+  '8': [62.0, 0.0]
+buoys:
+  kirmizi: [[5, 2.5], [11, 2.5], [51, 2.5], [57, 2.5]]
+  yesil: [[5, -2.5], [11, -2.5], [51, -2.5], [57, -2.5]]
+otter:                        # side: paralel giderken teknenin rotasina uzakligi (sancak eksi)
+  {knots: 2.5, meet: [26, 38], side: -6.7, before: 20, after: 15}
+judge:                        # hakem. sides: kapinin solundaki ve sagindaki renk; route: gidis sirasi (k1: ilk kapi)
+  sides: [kirmizi, yesil]
+  route: ['7', k1, k2, k3, k4, '8']

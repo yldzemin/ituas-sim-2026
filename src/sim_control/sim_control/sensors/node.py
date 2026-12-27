@@ -169,6 +169,11 @@ class OdomChannel(Channel):
     name, topic, message = 'odom', '/odom', Odometry
 
     def receive(self, msg):
+        stamp = msg.header.stamp.sec + 1e-9 * msg.header.stamp.nanosec
+        if self.last is None or stamp < self.last:
+            # Gazebo ilk hizi, tekne (0, 0, 0)'dan baslangic yerine bir adimda gelmis gibi hesaplar: yuzlerce m/s
+            self.last = stamp
+            return
         w, p, r = self.node.world, msg.pose.pose, msg.twist.twist.angular
         w.roll, w.pitch, w.yaw = euler(p.orientation)
         w.height = p.position.z - self.node.water_level

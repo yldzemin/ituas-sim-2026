@@ -7,7 +7,7 @@ Girdi, 2025 reposundaki iki dosyadir (golet.dae kayip oldugu icin model bunlarda
 
 Kullanim:
   python3 golet_uret.py parkur12.dae overlay.png --out ../worlds/models/itu_golet \\
-      --course ../worlds/maps/parkur-teknofest.yaml
+      --course ../worlds/maps/teknofest/parkur-teknofest.yaml
 
 Koordinatlar: x dogu, y kuzey, z = 0 su yuzeyi. Orijin, goletin kiyidan en uzak noktasidir (tekne orada baslar).
 Yukseklik haritasi 24 m aralikli ve golet yuzeyini duz gostermedigi icin kiyi seridi uydu/OSM sinirina gore

@@ -72,9 +72,12 @@ Bulunan değerler panelden **Kaydet…** ile dosyaya yazılıp `config:=` ile ku
 | `src/hydro/HullModel.*` | Gövde ağı, kesitler, eklenmiş kütle, dalga yapma direnci tablosu |
 | `src/hydro/BoatModel.*` | Tekneye etkiyen kuvvetler ve hareket denklemi |
 | `src/hydro/BuoyModel.*` | Şamandıra ve zinciri |
+| `src/hydro/Encounter.*` | Engel teknenin yolu: ne zaman kalkacağı ve çarpışma rotası |
 | `src/gazebo/WaterWorld.cc` | World eklentisi: ortak su. Ayarları `/ituas/physics/set` Gazebo konusundan alır |
 | `src/gazebo/BoatHydro.cc` | Tekne eklentisi: kuvvetleri uygular, her kuvvetin değerini `/model/boat/hydro` Gazebo konusunda yayınlar |
 | `src/gazebo/Buoy.cc`, `src/gazebo/WaterSurface.cc` | Şamandıra eklentisi ve su yüzeyinin görüntüsü |
+| `src/gazebo/Vessel.cc` | Engel tekne eklentisi (Njord görev 3). Yolunu izler, dalgayla oynar, çarpınca itilir |
+| `src/gazebo/Touch.cc` | Teknenin değdiği modellerin adını `/model/boat/contacts` Gazebo konusunda yayınlar |
 | `models/ituas_water/` | Su yüzeyi modeli |
 | `scripts/disturbance_node.py` | Fizik ayarlarını ROS parametresi yapar (`/disturbance`) |
 | `tools/hull_mesh.py` | STL'den su fiziğinin kullandığı kapalı gövde ağını üretir |

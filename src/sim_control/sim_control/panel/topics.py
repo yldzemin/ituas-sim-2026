@@ -1,5 +1,4 @@
 """Topicler menusu: tiklenen her topic kendi penceresinde acilir. Duzen, panel kapanip acilinca kalir"""
-import time
 from collections import deque
 
 import numpy as np
@@ -9,14 +8,18 @@ from PyQt5.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton
 
 from ..fields import read
 from .desk import Desk
-from .views import SERIES, VIEWS, Chart
+from .views import VIEWS, Chart, Charts
 from .widgets import Row, TickList, ToolIcon
 
 SENSORS, PERFECT, OTHER = GROUPS = ('Sensörler', 'Bozulmamış sensör verisi', 'Diğer')
 # Ilk acilista grafigi kendiliginden cizilen alan gruplari
 FIRST_TICKS = {'sensor_msgs/msg/Imu': ('eğim', 'yön', 'angular_velocity', 'linear_acceleration')}
-# Varsayilan duzen: sol ust, sag ust, sol alt, sag alt
-USUAL = ('/camera/image_raw', '/scan', '/imu/data', '/odom')
+# Varsayilan duzen: sol ust, sag ust, sol alt, sag alt. Bu adda topic yoksa (gercek tekne) turunun ilki acilir
+USUAL = {
+    '/camera/image_raw': ('sensor_msgs/msg/Image', 'sensor_msgs/msg/CompressedImage'),
+    '/scan': ('sensor_msgs/msg/LaserScan',), '/imu/data': ('sensor_msgs/msg/Imu',),
+    '/odom': ('nav_msgs/msg/Odometry', 'sensor_msgs/msg/NavSatFix'),
+}
 
 
 def group_of(topic):
@@ -84,6 +87,15 @@ class FieldTree(QTreeWidget):
         if len(path) > 1 and parent.childCount() == 0:
             self._remove(path[:-1])
 
+    def filter(self, words):
+        """Aranan kelimeleri icermeyen alanlari gizler"""
+        shown = {path[:i] for path, row in self.rows.items() if row.childCount() == 0
+                 and all(w in ' '.join(path).casefold() for w in words) for i in range(1, len(path) + 1)}
+        for path, row in self.rows.items():
+            row.setHidden(path not in shown)
+            if words and path in shown:
+                row.setExpanded(True)
+
     def ticks(self):
         return [p for p, row in self.rows.items() if row.data(0, Qt.CheckStateRole) == Qt.Checked]
 
@@ -105,7 +117,7 @@ class TopicPane(QWidget):
         self.monitor, self.name = monitor, name
         self.kind, self.view, self.reader, self.problem = '', None, None, ''
         self.fields, self.history = {}, deque()                # yol -> (an, Field); (an, {yol: sayi})
-        self.charts = {}                      # (ust yol, birim) -> (Chart, {yol: renk sirasi})
+        self.epoch = monitor.epoch            # kayitta her atlayista artar
         self.ticks = [tuple(p) for p in saved['ticks']] if 'ticks' in saved else None    # None: henuz secilmedi
         self.wants_fields = saved.get('fields', False)
         self._build()
@@ -118,6 +130,7 @@ class TopicPane(QWidget):
         self.pictures = QVBoxLayout()
         self.pictures.setContentsMargins(0, 0, 0, 0)
         self.pictures.setSpacing(6)
+        self.charts = Charts(self.pictures)
         inside = QWidget()
         inside.setObjectName('page')
         inside.setLayout(self.pictures)
@@ -152,6 +165,8 @@ class TopicPane(QWidget):
     def listen(self, on):
         if on and self.reader is None:
             self.reader = self.monitor.reader(self.name)
+            if not self.monitor.live:
+                self.epoch = None             # kaydin yeni okuyucusu gecmisi bastan verir
         elif not on and self.reader is not None:
             self.reader.close()
             self.reader = None
@@ -181,27 +196,9 @@ class TopicPane(QWidget):
         self.arrange()
 
     def arrange(self):
-        """Grafikleri tiklere uydurur. Ayni gruptaki ve ayni birimdeki alanlar tek grafikte toplanir"""
-        wanted = {}
-        for path in filter(self.fields.get, self.tree.ticks()):
-            wanted.setdefault((path[:-1], self.fields[path][1].unit), []).append(path)
-        for key in [k for k in self.charts if k not in wanted]:
-            chart, _ = self.charts.pop(key)
-            chart.setParent(None)
-            chart.deleteLater()
-        for key, paths in wanted.items():
-            if key not in self.charts:
-                self.charts[key] = Chart(' · '.join(key[0] or (self.name,)), key[1]), {}
-                self.pictures.addWidget(self.charts[key][0], 1)
-            colors = self.charts[key][1]
-            for path in [p for p in colors if p not in paths]:
-                del colors[path]
-            for path in paths:                # renk alana aittir: digerlerinin tiki degisince degismez
-                free = [k for k in range(len(SERIES)) if k not in colors.values()]
-                if path not in colors and free:
-                    colors[path] = free[0]
-                elif path not in colors:
-                    self.tree.tick([path], False)
+        """Grafikleri tiklere uydurur"""
+        units = {p: self.fields[p][1].unit for p in self.tree.ticks() if p in self.fields}
+        self.tree.tick(self.charts.arrange(units, self.name), False)
         self.plots.setVisible(self.view is not None or bool(self.charts))
         self.details.setVisible(self.shows_fields())
         self.more.setChecked(self.shows_fields())
@@ -211,6 +208,8 @@ class TopicPane(QWidget):
     def tick(self, beat):
         if self.reader is None or self.pause.isChecked():
             return
+        if self.epoch != self.monitor.epoch:
+            self._forget()
         try:
             self._receive()
             self.problem = ''
@@ -221,18 +220,25 @@ class TopicPane(QWidget):
         if beat % 2 == 0:
             self._draw_charts()
 
+    def _forget(self):
+        """Kayitta baska bir ana atlandi: gosterilenler o anin degil"""
+        self.epoch, self.fields = self.monitor.epoch, {}
+        self.history.clear()
+        if self.view is not None:
+            self.view.reset()
+
     def _receive(self):
         messages = self.reader.take() if self.kind else []
         if not messages:
             return
-        fresh = not self.fields
+        fresh, newest = not self.fields, messages[-1][0]
         for stamp, message in messages:
-            fields = read(message)
-            self.fields.update((p, (stamp, f)) for p, f in fields.items())
-            self.history.append((stamp, {p: f.number for p, f in fields.items() if f.number is not None}))
             if self.view is not None:
                 self.view.feed(stamp, message)
-        newest = messages[-1][0]
+            if stamp >= newest - Chart.SPAN:  # daha eskiler yalnizca gidilen yol icindir
+                fields = read(message)
+                self.fields.update((p, (stamp, f)) for p, f in fields.items())
+                self.history.append((stamp, {p: f.number for p, f in fields.items() if f.number is not None}))
         while self.history[0][0] < newest - Chart.SPAN:
             self.history.popleft()
         self.fields = {p: v for p, v in self.fields.items() if v[0] >= newest - self.STALE}
@@ -244,7 +250,7 @@ class TopicPane(QWidget):
             self.arrange()
 
     def _draw_charts(self):
-        now = time.monotonic()
+        now = self.monitor.now()
         for chart, colors in self.charts.values():
             lines = []
             for path, k in colors.items():
@@ -256,15 +262,15 @@ class TopicPane(QWidget):
         """topic: TopicStatus, yayinda degilse None"""
         if topic is not None and topic.type != self.kind:
             self._prepare(topic.type)
-        note = self.problem
+        note, live = self.problem, self.monitor.live
         if topic is None:
             self.about.setText('Şu an yayında değil')
             if not self.fields:
-                note = 'Bu topic şu an yayında değil. Yayın başlayınca burada görünür.'
+                note = 'Bu topic şu an yayında değil. Yayın başlayınca burada görünür.' if live else 'Bu topic kayıtta yok.'
         else:
             parts = [topic.type, pace(topic)] + ([volume(topic.bandwidth)] if topic.rate else [])
-            self.about.setText(f'{", ".join(parts)}\nYayınlayan: {nodes(topic.publishers)}     '
-                               f'Dinleyen: {nodes(topic.subscribers)}')
+            self.about.setText(', '.join(parts) + (f'\nYayınlayan: {nodes(topic.publishers)}     '
+                                                   f'Dinleyen: {nodes(topic.subscribers)}' if live else ''))
             if not topic.readable:
                 note = f'{topic.type} bu terminalde kurulu değil. Paketini derleyip source edince içeriği görünür.'
             elif not self.fields and not note:
@@ -359,13 +365,23 @@ class TopicsPage(QWidget):
         for name in list(self.panes):
             self.close_pane(name)
 
+    def _usual(self):
+        """Varsayilan duzenin topicleri"""
+        topics, out = self.monitor.topics(), []
+        for name, kinds in USUAL.items():
+            alike = [t.name for t in topics if t.type in kinds and group_of(t) != PERFECT and 'depth' not in t.name]
+            if name in alike or not alike and self.monitor.live:               # canlida sonradan yayinlanabilir
+                out.append(name)
+            elif alike:
+                out.append(alike[0])
+        return out
+
     def usual_layout(self):
         self.clear()
-        top_left, top_right, bottom_left, bottom_right = USUAL
-        left = self._add(top_left)
-        right = self._add(top_right, beside=left)
-        self._add(bottom_left, beside=left, split=Qt.Vertical)
-        self._add(bottom_right, beside=right, split=Qt.Vertical)
+        docks = []
+        for i, name in enumerate(self._usual()):               # ilk ikisi yan yana, digerleri onlarin altina
+            docks.append(self._add(name, None, docks[i - 2 if i > 1 else 0] if docks else None,
+                                   Qt.Vertical if i > 1 else Qt.Horizontal))
         self._listen()
         self._refresh()
 
@@ -419,10 +435,13 @@ class TopicsPage(QWidget):
         self.empty.setVisible(not topics)
         if self.monitor.error:
             self.empty.setText(f'ROS 2 açılamadı: {self.monitor.error}')
+        elif not self.monitor.live:
+            self.empty.setText('Bu kayıtta hiç topic yok.')
         elif self.beat * self.TICK > 2000:
             self.empty.setText('Topic yok. Simülasyonu başlatınca burada listelenir.')
         for name, pane in self.panes.items():
             topic, title = topics.get(name), self.desk.docks[name].title
             pane.describe(topic)
-            title.state.setText('donduruldu' if pane.pause.isChecked() else pace(topic))
+            title.state.setText('donduruldu' if pane.pause.isChecked() else
+                                pace(topic) if topic or self.monitor.live else 'kayıtta yok')
             title.setToolTip(f'{name}\n{topic.type}' if topic else name)

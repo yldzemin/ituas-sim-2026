@@ -1,0 +1,24 @@
+# Njord Challenge, gorev 2: yon isaretlerinin gosterdigi yandan gecerek GPS 3'ten GPS 4'e git.
+# 2027 yerlesimi 2027 basinda yayinlanacak. Kaynak: 2025 el kitabi, bolum 9.2 (cizimin olcegi 15 m).
+# Isaretler gercek pusulaya goredir; parkur bu yuzden dunyada kuzeye donuk durmalidir (place'teki 90).
+# GPS noktalarini birlestiren duz cizgi bilerek tehlikelerin ustunden gecer: isaretleri okumak gerekir.
+# x: kuzey (cizimin sagi), y: bati (cizimin yukarisi); birim m, acilar derece.
+origin: [63.43993, 10.41706]
+place:
+  golet: [-16, -8, 90]
+  acik_su: [0, -33, 90]
+start: [0, 0, 0]
+points:
+  '3': [0.0, 0.0]
+  '3.1': [17.5, 0.0]
+  '3.2': [32.5, 4.7]
+  '3.3': [47.7, -1.9]
+  '4': [65.7, 0.0]
+danger: [[26.2, 2.8], [41.8, 1.7], [56.2, -1.2]]      # yesil, dogu ve bati isaretinin korudugu yerler; suda gorunmez
+buoys:
+  bati: [[9.9, 2.5], [54.9, -0.5]]
+  dogu: [[9.9, -2.5], [41.1, -1.1]]
+  yesil: [[24.7, 4.5]]
+judge:                        # hakem: gidis sirasi; marks: isaretlerin dogru yanindan gecildigi de denetlenir
+  route: ['3', '3.1', '3.2', '3.3', '4']
+  marks: true

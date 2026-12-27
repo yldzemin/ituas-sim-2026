@@ -1,5 +1,6 @@
 """Sensor bozuculari"""
 import copy
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -111,3 +112,17 @@ def test_messages_round_trip():
     gazebo = pytest.importorskip('sim_control.gazebo')
     values = {'a': True, 'b': False, 'c': 1.5, 'd': 'metin', 'e': 0.0}
     assert gazebo.unpack(gazebo.pack(values)) == values
+
+
+def test_first_odometry_after_a_start_is_dropped():
+    """Gazebo'nun ilk hizi yanlistir: tekne (0, 0, 0)'dan baslangic yerine bir adimda gelmis gibi"""
+    channels = pytest.importorskip('sim_control.sensors.node')
+    sent = []
+    node = SimpleNamespace(values=CATALOG.defaults(), rng=np.random.default_rng(1), world=World(), water_level=0.0,
+                           create_publisher=lambda *_: SimpleNamespace(publish=sent.append), create_subscription=lambda *_: None)
+    channel = channels.OdomChannel(node)
+    for ms in (100, 120, 140, 50, 70):                         # sonra dunya basa alinir
+        message = channels.Odometry()
+        message.header.stamp.nanosec = ms * 10**6
+        channel.receive(message)
+    assert [m.header.stamp.nanosec // 10**6 for m in sent] == [120, 140, 70]

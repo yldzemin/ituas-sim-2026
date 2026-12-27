@@ -4,6 +4,15 @@ import math
 import numpy as np
 
 EARTH = 6378137.0                             # m, WGS84 yaricapi
+FLATNESS = 6.69437999014e-3                   # WGS84 dis merkezliginin karesi
+
+
+def gps(origin, x, y):
+    """Orijinden x m dogu, y m kuzeydeki noktanin enlem ve boylami (birkac km icinde gecerli)"""
+    lat, lon = origin
+    w = 1 - FLATNESS * math.sin(math.radians(lat)) ** 2
+    return (lat + math.degrees(y / (EARTH * (1 - FLATNESS) / w ** 1.5)),
+            lon + math.degrees(x / (EARTH / math.sqrt(w) * math.cos(math.radians(lat)))))
 
 
 def euler(q):
