@@ -6,9 +6,8 @@ Başka bilgisayarda devam etmek için: `git fetch && git switch parkur-kayit-hak
 
 ## Sıradaki işler (önem sırasıyla)
 
-1. **Örnek otonomide hedef arama** (`otonom.py`, `finish`): kırmızı hedef görülmemişse tekne GN5'ten sonra yalnızca 14 m düz gidip görevi bitiriyor. Son ölçümün 8. koşusunda bu yüzden 3. parkurdan 0 aldı: renkler 18 m'den yakında okunuyor, o mesafede hedef kameranın görüş açısının (±34,5°) dışındaydı (38° ve fazlası). Bitirmeden önce sağa sola dönüp aramalı. Aynı yerleşimi denemek için: `ros2 run sim_control batch src/sim_files/basic_scripts/otonom.py -n 1 --seed 8 --speed 2`.
-2. **Örnek otonomide çarpmalar**: 10 koşunun 5'inde toplam 6 çarpma (3 sarı engel, 3 turuncu sınır şamandırası); en pahalısı 4. koşu, 8,9 puan.
-3. **Kodu gözden geçirme**.
+1. **Örnek otonomide çarpmalar**: 10 koşunun 5'inde toplam 6 çarpma (3 sarı engel, 3 turuncu sınır şamandırası); en pahalısı 4. koşu, 8,9 puan.
+2. **Kodu gözden geçirme**.
 
 ## Son ölçüm (28 Aralık 2026)
 
@@ -21,6 +20,8 @@ Başka bilgisayarda devam etmek için: `git fetch && git switch parkur-kayit-hak
 | Görevi tamamlayan | 9 / 10 (8. koşu hedefi bulamadı) |
 | Çarpmasız, devrilen | 5, 0 |
 | Parkur 1, 2, 3 ortalaması | 53,9 / 55, 99,6 / 100, 90 / 100 |
+
+Bu ölçüm hedef arama düzeltmesinden öncedir; 10 koşu düzeltmeden sonra tekrarlanmadı.
 
 Aynı gün bütün testler geçti: `sim_control` 307, `water_physics` 12, `gazebo_deneme.py` 6 kontrol.
 
@@ -39,8 +40,9 @@ Geliştirme bilgisayarında aynı anda dört simülasyon çalışırken üç dak
 - `controller:=true` kontrolcü yazılmamışsa baştan ve açık bir mesajla durur.
 - Eski simülasyon günlükleri `~/.ros/ituas/gunlukler` altında saklanır (son 20).
 - Örnek otonomi (`otonom.py`) ve toplu deneme (`ros2 run sim_control batch`).
-- Docker kalıbı ve GitHub'da otomatik test: 27 Aralık 2026'da `380c959` ile geçti. Sonraki `11b8a8f` `[skip ci]` ile atıldığı için orada denenmedi.
+- Docker kalıbı ve GitHub'da otomatik test: 27 Aralık 2026'da `380c959` ile geçti. `11b8a8f` kodunu da içeren `63a1534` 28 Aralık'ta geçti.
 - `sim_control` README'si: `batch.py` ve ayar sayısı eklendi.
+- Örnek otonomide hedef arama (28 Aralık 2026): hedef görünmüyorsa tekne GN5'te durup rotanın iki yanına bakar, 7 ve 14 m ileride tekrarlar. Önceden düz gidip görevi bitiriyordu (8. koşu). Hedef bilerek görüş dışına alınarak 2. ve 8. yerleşimde denendi, ikisinde de bulundu.
 - Hakem haritasında GPS noktaları ve imlecin enlem/boylamı.
 - Temizlik: kullanılmayan TEKNOFEST modeli, eski VRX eklentileri, `rviz2` bağımlılığı. Kurulum scripti bütün sistemi ancak `--guncelle` ile günceller.
 

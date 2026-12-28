@@ -113,3 +113,34 @@ def test_pilot_sees_what_blocks_the_way(otonom):
     assert otonom.Pilot.clear(self, math.radians(30), 9.0) == 9.0
     self.chosen = self.map.buoys[0]                            # degilecek hedef engel sayilmaz
     assert otonom.Pilot.clear(self, 0.0, 9.0) == 9.0
+
+
+def test_pilot_looks_around_for_the_target(otonom):
+    """Hedef gorunmeden gorev bitmez: iki yana bakilir, ilerlenir; bir yone donulemezse arama takilmaz"""
+    clock = [0.0]
+    self = pilot(otonom, [(5, 0.3, 'sari')], yaw=1.0)            # burun rotadan sapmis: arama yine rotaya gore
+    for name in ('SEARCH', 'LOOK'):
+        setattr(self, name, getattr(otonom.Pilot, name))
+    self.target, self.search, self.facing, self.began, self.settled = 'kirmizi', None, None, None, None
+    self.now, self.get_logger = lambda: clock[0], lambda: SimpleNamespace(info=lambda *_: None)
+    self.looked = lambda heading: otonom.Pilot.looked(self, heading)
+    self.seek = lambda *ends: otonom.Pilot.seek(self, *ends)
+    places, looks, far = [np.array([-20.0, 0.0]), np.zeros(2)], [], 0.0
+    while clock[0] < 200.0:
+        self.facing = None
+        goal = otonom.Pilot.finish(self, places)
+        if goal is None:
+            break
+        if self.facing is None:
+            self.at = goal                                     # oraya vardi
+        else:
+            if not looks or looks[-1] != self.facing:
+                looks.append(self.facing)
+            if abs(self.facing) < 1.0:                         # 90 dereceye donemiyor
+                self.yaw = self.facing
+        far = max(far, self.at[0])
+        clock[0] += 0.1
+    assert goal is None and clock[0] < 60.0 and far == pytest.approx(14.0)
+    assert np.allclose(np.degrees(looks), (45, -45, 45, -45, 45, 90, -45, -90))
+    self.map, self.search = seen(otonom, (5, 9, 'kirmizi')), None
+    assert np.allclose(otonom.Pilot.finish(self, places), (5, 9), atol=0.2) and self.search is None     # gorununce ona gider

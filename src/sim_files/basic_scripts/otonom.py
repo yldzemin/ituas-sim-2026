@@ -95,6 +95,9 @@ class Pilot(Node):
     GATE = 7.5, 13.0                          # m, bir kapinin en az ve en cok genisligi
     SIDE = 1.1                                # m, teknenin yarisi ve pay: engelin kenarina bundan fazla yaklasilmaz
     SILENCE = 60.0                            # s
+    # Hedef gorunmuyorsa: (son noktadan ileri m, orada bakilacak yonler). Kamera iki yana 34,5 derece gorur
+    SEARCH = (0.0, (45, -45)), (7.0, (45, -45)), (14.0, (45, 90, -45, -90))
+    LOOK = 1.0, 10.0                          # s: o yonde durma suresi (renk oylari icin); yone donulemezse vazgecme suresi
 
     def __init__(self, target, push):
         super().__init__('otonom')
@@ -106,7 +109,8 @@ class Pilot(Node):
         self.shift = None                     # GPS'in yerel ekseni ile /odom arasindaki fark, m
         self.map, self.picture, self.focal = BuoyMap(), None, None
         self.route, self.step = self.read_route(), 0           # GPS noktalari; siradakinin sirasi
-        self.search = self.chosen = None      # hedefin aranacagi yer; bulunan hedef
+        self.search = self.chosen = None      # hedefi arama adimlari: ('git', yer) ya da ('bak', yon); bulunan hedef
+        self.facing = self.began = self.settled = None         # yerinde donulecek yon; bakmaya baslama ve yone varma ani
         self.manual, self.heard, self.done = False, None, False
         latest = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)            # yetisemezse eskisini atlar
         self.create_subscription(Odometry, '/odom', self.on_odom, 10)
@@ -223,18 +227,49 @@ class Pilot(Node):
         return goal if best is None else best[1]
 
     def finish(self, places):
-        """Son noktadan sonra: istenen renkteki hedef. Gorulene kadar ayni yonde ilerlenir"""
+        """Son noktadan sonra: istenen renkteki hedef. Gorulene kadar durup iki yana bakarak ilerlenir"""
         if self.target is None or len(places) < 2:
             return None
         target = min(self.map.of(self.target), key=lambda b: math.dist(b.at, self.at), default=None)
         if target is None:
-            if self.search is None:
-                self.search = places[-1] + 14.0 * np.array([math.cos(self.yaw), math.sin(self.yaw)])
-            return self.search if math.dist(self.search, self.at) > self.NEAR else None
+            return self.seek(*places[-2:])
         if math.dist(target.at, self.at) < 1.15:               # pruva 0,7 m onde, hedefin yaricapi 0,32 m
             return None
         self.chosen = target
         return target.at
+
+    def seek(self, before, last):
+        """Hedefi arama: gidilecek yer; yerinde bakilacaksa teknenin yeri ve facing; her yere bakildiysa None"""
+        if self.search is None:
+            self.get_logger().info('Hedef görünmüyor, aranıyor')
+            ahead_yaw = math.atan2(*(last - before)[::-1])     # rotanin yonu: burun o an baska yere bakiyor olabilir
+            way = np.array([math.cos(ahead_yaw), math.sin(ahead_yaw)])
+            self.search = deque()
+            for ahead, looks in self.SEARCH:
+                self.search.append(('git', last + ahead * way))
+                self.search.extend(('bak', ahead_yaw + math.radians(a)) for a in looks)
+        while self.search:
+            kind, value = self.search[0]
+            if kind == 'git' and math.dist(value, self.at) > self.NEAR:
+                return value
+            if kind == 'bak' and not self.looked(value):
+                self.facing = value
+                return self.at
+            self.search.popleft()
+        return None
+
+    def looked(self, heading):
+        """Bu yone donup yeterince bakildi mi?"""
+        now, (stay, patience) = self.now(), self.LOOK
+        self.began = now if self.began is None else self.began
+        if abs(math.remainder(heading - self.yaw, math.tau)) > 0.15:
+            self.settled = None
+        elif self.settled is None:
+            self.settled = now
+        if now - self.began < patience and (self.settled is None or now - self.settled < stay):
+            return False
+        self.began = self.settled = None
+        return True
 
     def clear(self, heading, reach):
         """Bu yonde en yakin engele kadar gidilebilecek yol, m"""
@@ -254,10 +289,14 @@ class Pilot(Node):
             self.forward = 0.0
             return
         silent = self.heard is not None and self.now() - self.heard > self.SILENCE
+        self.facing = None
         goal = None if silent else self.aim()
         if goal is None:
             self.push(0.0, 0.0)
             self.done = not silent
+            return
+        if self.facing is not None:           # yerinde don
+            self.steer(math.remainder(self.facing - self.yaw, math.tau), 0.0)
             return
         away = math.dist(goal, self.at)
         # Kapinin ardina da bakilir: hemen arkasindaki engelden kacmak icin gec kalinmasin
@@ -271,7 +310,10 @@ class Pilot(Node):
                 best = cost, wanted + turn, free
         _, heading, free = best
         error = math.remainder(heading - self.yaw, math.tau)
-        speed = self.power * max(0.0, math.cos(error)) ** 2 * min(1.0, 0.35 + free / 8.0)
+        self.steer(error, self.power * max(0.0, math.cos(error)) ** 2 * min(1.0, 0.35 + free / 8.0))
+
+    def steer(self, error, speed):
+        """error: donulecek aci, rad; speed: ileri itki, N"""
         self.forward += np.clip(speed - self.forward, -3.0, 1.0)              # saniyede en cok 10 N artar
         turn = np.clip(16.0 * error - 9.0 * self.turning, -14.0, 14.0)
         self.push(self.forward - turn, self.forward + turn)
