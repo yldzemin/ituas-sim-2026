@@ -6,10 +6,23 @@ Başka bilgisayarda devam etmek için: `git fetch && git switch parkur-kayit-hak
 
 ## Sıradaki işler (önem sırasıyla)
 
-1. **Docker ve GitHub'da otomatik test** (`kurulum/Dockerfile`, `.github/workflows/test.yml`): yazıldı, GitHub'daki sonucuna bakılacak. Gazebo'yu gerçekten açan deneme: `src/sim_control/test/gazebo_deneme.py`.
-2. **Örnek otonominin son ölçümü**: bilgisayar yeniden başlatıldıktan sonra `ros2 run sim_control batch src/sim_files/basic_scripts/otonom.py -n 10 --speed 2`. Son sürümle yalnızca iki koşu sonuna kadar gitti: 255 ve 253,9 / 255.
-3. **`sim_control` README'si**: kod yapısı tablosuna `batch.py`, ayar sayısı.
-4. **Kodu gözden geçirme**, bütün testler.
+1. **Örnek otonomide hedef arama** (`otonom.py`, `finish`): kırmızı hedef görülmemişse tekne GN5'ten sonra yalnızca 14 m düz gidip görevi bitiriyor. Son ölçümün 8. koşusunda bu yüzden 3. parkurdan 0 aldı: renkler 18 m'den yakında okunuyor, o mesafede hedef kameranın görüş açısının (±34,5°) dışındaydı (38° ve fazlası). Bitirmeden önce sağa sola dönüp aramalı. Aynı yerleşimi denemek için: `ros2 run sim_control batch src/sim_files/basic_scripts/otonom.py -n 1 --seed 8 --speed 2`.
+2. **Örnek otonomide çarpmalar**: 10 koşunun 5'inde toplam 6 çarpma (3 sarı engel, 3 turuncu sınır şamandırası); en pahalısı 4. koşu, 8,9 puan.
+3. **Kodu gözden geçirme**.
+
+## Son ölçüm (28 Aralık 2026)
+
+`11b8a8f` sürümü, `otonom.py -n 10 -j 1 --speed 2`, tohum 1-10, kırmızı hedef, 20 N:
+
+| | Sonuç |
+|---|---|
+| Ortalama | 243,6 ± 31,7 / 255 |
+| En az, ortanca, en çok | 153,8 / 254,5 / 255 |
+| Görevi tamamlayan | 9 / 10 (8. koşu hedefi bulamadı) |
+| Çarpmasız, devrilen | 5, 0 |
+| Parkur 1, 2, 3 ortalaması | 53,9 / 55, 99,6 / 100, 90 / 100 |
+
+Aynı gün bütün testler geçti: `sim_control` 307, `water_physics` 12, `gazebo_deneme.py` 6 kontrol.
 
 ## Bilgisayar uyarısı (27 Aralık 2026)
 
@@ -26,6 +39,8 @@ Geliştirme bilgisayarında aynı anda dört simülasyon çalışırken üç dak
 - `controller:=true` kontrolcü yazılmamışsa baştan ve açık bir mesajla durur.
 - Eski simülasyon günlükleri `~/.ros/ituas/gunlukler` altında saklanır (son 20).
 - Örnek otonomi (`otonom.py`) ve toplu deneme (`ros2 run sim_control batch`).
+- Docker kalıbı ve GitHub'da otomatik test: 27 Aralık 2026'da `380c959` ile geçti. Sonraki `11b8a8f` `[skip ci]` ile atıldığı için orada denenmedi.
+- `sim_control` README'si: `batch.py` ve ayar sayısı eklendi.
 - Hakem haritasında GPS noktaları ve imlecin enlem/boylamı.
 - Temizlik: kullanılmayan TEKNOFEST modeli, eski VRX eklentileri, `rviz2` bağımlılığı. Kurulum scripti bütün sistemi ancak `--guncelle` ile günceller.
 
