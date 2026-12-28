@@ -84,7 +84,7 @@ def seen(module, *buoys):
 
 
 def pilot(module, buoys, at=(0.0, 0.0), yaw=0.0):
-    self = SimpleNamespace(map=seen(module, *buoys), at=np.array(at), yaw=yaw, chosen=None)
+    self = SimpleNamespace(map=seen(module, *buoys), at=np.array(at), yaw=yaw, chosen=None, pair=None)
     for name in ('GATE', 'SIDE', 'NEAR'):
         setattr(self, name, getattr(module.Pilot, name))
     return self
@@ -113,6 +113,39 @@ def test_pilot_sees_what_blocks_the_way(otonom):
     assert otonom.Pilot.clear(self, math.radians(30), 9.0) == 9.0
     self.chosen = self.map.buoys[0]                            # degilecek hedef engel sayilmaz
     assert otonom.Pilot.clear(self, 0.0, 9.0) == 9.0
+
+
+def test_pilot_gets_away_from_a_buoy_it_is_too_close_to(otonom):
+    self = pilot(otonom, [(0.9, 0.0, 'sari')])
+    assert otonom.Pilot.clear(self, 0.0, 9.0) < 1.2
+    assert otonom.Pilot.clear(self, math.radians(84), 9.0) == otonom.Pilot.clear(self, math.radians(-84), 9.0) == 9.0
+
+
+def test_pilot_brakes_before_a_buoy(otonom):
+    def push(speed, *buoys):
+        self = pilot(otonom, buoys or [(-9, 0, 'sari')])
+        self.power, self.speed = 20.0, np.array([speed, 0.0])
+        self.clear = lambda *a, **k: otonom.Pilot.clear(self, *a, **k)
+        return otonom.Pilot.brake(self, 20.0)
+    assert push(1.8) == 20.0                                   # onu acik
+    assert push(1.8, (2.5, 0, 'sari')) < 0.0                   # hizli ve yakin: geri iter
+    assert 0.0 < push(0.0, (2.5, 0, 'sari')) < 20.0            # duruyor: yavasca
+    assert push(0.0, (1.0, 0, 'sari')) == 0.0
+
+
+def test_pilot_keeps_the_gate_it_chose(otonom):
+    self = pilot(otonom, [(6, 5, 'turuncu'), (6, -4, 'turuncu')])
+    assert np.allclose(otonom.Pilot.gate(self, np.array([60.0, 0.0])), (6.0, 0.5), atol=0.2)
+    self.at = np.array([4.5, 0.0])                             # 2 m'den yakin yeni kapi secilmez, secilmis olan birakilmaz
+    assert np.allclose(otonom.Pilot.gate(self, np.array([60.0, 0.0])), (6.0, 0.5), atol=0.2)
+    self.pair = None
+    assert np.allclose(otonom.Pilot.gate(self, np.array([60.0, 0.0])), (60.0, 0.0))
+
+
+def test_pilot_ignores_a_pair_far_to_the_side(otonom):
+    """4. yerlesim: donemecte iki ayri kapinin samandiralari kapi sanilip parkurdan cikiliyordu"""
+    self = pilot(otonom, [(9.2, -11.4, 'turuncu'), (3.3, 0.0, 'turuncu')], at=(9.8, -13.1))
+    assert np.allclose(otonom.Pilot.gate(self, np.array([-2.6, -11.9])), (-2.6, -11.9))
 
 
 def test_pilot_looks_around_for_the_target(otonom):

@@ -105,10 +105,12 @@ class Pilot(Node):
         self.left, self.right = (self.create_publisher(Float64, MOTOR.format(s), 10) for s in ('left', 'right'))
         self.at = self.turning = self.rotation = None          # yer (m); donus hizi (rad/s); govde -> dunya
         self.yaw = self.height = self.forward = 0.0
+        self.speed = np.zeros(2)              # m/s, govde ekseninde (ileri, sol)
         self.past = deque(maxlen=100)         # (an, yer, yukseklik, donus): bulut gec gelse de o anki yer bilinsin
         self.shift = None                     # GPS'in yerel ekseni ile /odom arasindaki fark, m
         self.map, self.picture, self.focal = BuoyMap(), None, None
         self.route, self.step = self.read_route(), 0           # GPS noktalari; siradakinin sirasi
+        self.pair = None                      # hedeflenen kapinin iki samandirasi
         self.search = self.chosen = None      # hedefi arama adimlari: ('git', yer) ya da ('bak', yon); bulunan hedef
         self.facing = self.began = self.settled = None         # yerinde donulecek yon; bakmaya baslama ve yone varma ani
         self.manual, self.heard, self.done = False, None, False
@@ -146,6 +148,7 @@ class Pilot(Node):
         self.at, self.height = np.array([p.x, p.y]), p.z
         self.past.append((stamp(message), self.at, self.height, self.rotation))
         self.yaw, self.turning = math.atan2(self.rotation[1, 0], self.rotation[0, 0]), message.twist.twist.angular.z
+        self.speed = np.array([message.twist.twist.linear.x, message.twist.twist.linear.y])
 
     def on_gps(self, message):
         if message.status.status < 0 or self.at is None:
@@ -215,15 +218,22 @@ class Pilot(Node):
         """Noktaya giderken onundeki kapinin ortasi; kapi gorunmuyorsa noktanin kendisi"""
         way = (goal - self.at) / max(math.dist(goal, self.at), 1e-6)
         best = None
-        near = [b.at for b in self.map.of('turuncu') if math.dist(b.at, self.at) < 18.0]
+        near = [b for b in self.map.of('turuncu') if math.dist(b.at, self.at) < 18.0]
         for i, a in enumerate(near):
             for b in near[:i]:
-                middle, wide = (a + b) / 2, math.dist(a, b)
+                middle, wide = (a.at + b.at) / 2, math.dist(a.at, b.at)
                 ahead = float((middle - self.at) @ way)
-                square = abs(way[0] * (a - b)[1] - way[1] * (a - b)[0]) / wide             # 1: yola tam dik
-                if self.GATE[0] < wide < self.GATE[1] and square > 0.75 and 2.0 < ahead < math.dist(goal, self.at) + 1.0 \
-                        and (best is None or ahead < best[0]):
-                    best = ahead, middle
+                aside = abs(way[0] * (middle - self.at)[1] - way[1] * (middle - self.at)[0])
+                square = abs(way[0] * (a.at - b.at)[1] - way[1] * (a.at - b.at)[0]) / wide       # 1: yola tam dik
+                kept = self.pair is not None and a in self.pair and b in self.pair
+                # Secilen kapi kolay birakilmaz: hedef iki kapi arasinda gidip gelirse tekne ortadaki samandiraya gider
+                if self.GATE[0] < wide < self.GATE[1] and square > (0.6 if kept else 0.75) \
+                        and (1.0 if kept else 2.0) < ahead < math.dist(goal, self.at) + 1.0 \
+                        and aside < 1.5 + 0.8 * ahead:         # cok yandaysa iki ayri kapinin samandiralaridir
+                    rank = ahead - (2.0 if kept else 0.0)
+                    if best is None or rank < best[0]:
+                        best = rank, middle, (a, b)
+        self.pair = None if best is None else best[2]
         return goal if best is None else best[1]
 
     def finish(self, places):
@@ -278,8 +288,20 @@ class Pilot(Node):
         spots = np.array([a for a, _ in things] + list(self.map.shore)).reshape(-1, 2) - self.at
         sizes = np.array([r for _, r in things] + [0.3] * len(self.map.shore))
         along, across = spots @ way, np.abs(spots[:, 1] * way[0] - spots[:, 0] * way[1])
-        hit = (along > -0.3) & (along < reach) & (across < self.SIDE + sizes)
+        # Payin icine girilmisse yalnizca engele dogru olan yonler kapalidir, yandan uzaklasilabilir
+        wide = np.minimum(self.SIDE + sizes, 0.95 * np.hypot(along, across))
+        hit = (along > 0.0) & (along < reach) & (across < wide)
         return float(along[hit].min()) if hit.any() else reach
+
+    def brake(self, speed):
+        """Teknenin gercekten gittigi yonde engel varsa itkiyi azaltir, durmaya yer kalmiyorsa geri iter. Itki kesilince
+        tekne metrelerce kayar"""
+        fast = float(np.hypot(*self.speed))
+        ways = [self.yaw] + ([self.yaw + math.atan2(self.speed[1], self.speed[0])] if fast > 0.4 else [])
+        room = min(self.clear(way, 6.0) for way in ways) - 1.0          # pruva 0,7 m onde
+        if self.speed[0] > 0.3 and room < 1.2 * self.speed[0]:
+            return -0.6 * self.power
+        return speed * float(np.clip(room / 2.5, 0.0, 1.0))
 
     def drive(self):
         if self.at is None or self.shift is None:
@@ -310,7 +332,7 @@ class Pilot(Node):
                 best = cost, wanted + turn, free
         _, heading, free = best
         error = math.remainder(heading - self.yaw, math.tau)
-        self.steer(error, self.power * max(0.0, math.cos(error)) ** 2 * min(1.0, 0.35 + free / 8.0))
+        self.steer(error, self.brake(self.power * max(0.0, math.cos(error)) ** 2 * min(1.0, 0.35 + free / 8.0)))
 
     def steer(self, error, speed):
         """error: donulecek aci, rad; speed: ileri itki, N"""
